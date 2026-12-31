@@ -1,0 +1,28 @@
+{
+  "name": "daily-torah-portion",
+  "version": "1.0.0",
+  "private": true,
+  "description": "매일 토라포션 - 유대력과 주간 토라포션, 오늘의 알리야·하프타라·절기를 한눈에 보는 앱 (PWA + Capacitor)",
+  "license": "UNLICENSED",
+  "scripts": {
+    "serve": "python3 -m http.server 4173 --directory www",
+    "cap:add:android": "cap add android",
+    "cap:add:ios": "cap add ios",
+    "cap:sync": "cap sync",
+    "cap:open:android": "cap open android",
+    "cap:open:ios": "cap open ios",
+    "android": "cap sync android && cap open android",
+    "ios": "cap sync ios && cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.2.1",
+    "@capacitor/core": "9.2.1",
+    "@capacitor/ios": "9.2.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.1"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  }
+}

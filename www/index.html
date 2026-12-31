@@ -1,0 +1,1524 @@
+<!doctype html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>매일 토라포션</title>
+<meta name="description" content="유대력과 주간 토라포션, 오늘의 알리야·하프타라·절기를 한눈에 보는 매일 토라포션 앱">
+<meta name="theme-color" content="#FFFFFF">
+<meta name="theme-color" content="#0E1014" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="./icons/icon-512.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="매일 토라포션">
+<style>
+:root {
+  --bg: #FFFFFF;
+  --sheet-bg: #FFFFFF;
+  --surface: #F4F6F9;
+  --blue: #0A74DA;
+  --blue-soft: rgba(10, 116, 218, 0.10);
+  --blue-ink: #0860B8;
+  --text: #111418;
+  --muted: #A4ABB5;
+  --muted-strong: #6B7280;
+  --sub-ink: #5F6773;
+  --watermark: rgba(10, 116, 218, 0.055);
+  --line: rgba(17, 20, 24, 0.08);
+  --green: #16A34A;
+  --amber: #D97706;
+  /* 오늘의 알리야 — 사각 틀 없이 앰버/골드 글씨 색으로만 강조 */
+  --aliyah-press: rgba(143, 101, 0, 0.10);
+  --aliyah-label: #8F6500;
+  --aliyah-ink: #7A5600;
+  --aliyah-done: #166534;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0E1014;
+    --sheet-bg: #161920;
+    --surface: rgba(255, 255, 255, 0.06);
+    --blue: #4DA3FF;
+    --blue-soft: rgba(77, 163, 255, 0.14);
+    --blue-ink: #4DA3FF;
+    --text: #F4F5F7;
+    --muted: #6C7480;
+    --muted-strong: #9AA3B0;
+    --sub-ink: #9AA3B0;
+    --watermark: rgba(77, 163, 255, 0.055);
+    --line: rgba(255, 255, 255, 0.09);
+    --green: #4ADE80;
+    --amber: #FBBF24;
+    /* 오늘의 알리야 — 틀 없이 부드러운 웜 골드 글씨로 강조 */
+    --aliyah-press: rgba(240, 198, 94, 0.14);
+    --aliyah-label: #F0C65E;
+    --aliyah-ink: #F5D580;
+    --aliyah-done: #4ADE80;
+  }
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: Pretendard, system-ui, -apple-system, sans-serif;
+  font-variant-numeric: tabular-nums;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  -webkit-tap-highlight-color: transparent;
+  height: 100%;
+}
+body {
+  overflow-x: hidden;
+}
+.screen {
+  position: relative;
+  min-height: 100dvh;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: calc(16px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  touch-action: pan-y;
+}
+
+/* Top bar icons like Moedim */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 36px;
+  margin-bottom: 4px;
+}
+.icon-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--blue);
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+  transition: background 120ms ease-out, transform 120ms ease-out;
+}
+.icon-btn:active { background: var(--blue-soft); transform: scale(.94); }
+.today-pill {
+  appearance: none;
+  border: none;
+  background: var(--blue-soft);
+  color: var(--blue);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: transform 120ms ease-out, opacity 120ms ease-out;
+}
+.today-pill:active { transform: scale(.95); }
+.today-pill.hidden { opacity: 0; pointer-events: none; }
+
+/* Swipeable day content */
+.day-stage {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  transition: transform 220ms cubic-bezier(.22, .61, .36, 1), opacity 200ms ease-out;
+  will-change: transform, opacity;
+}
+.day-stage.drag { transition: none; }
+
+.center-stack {
+  text-align: center;
+  padding-top: 6px;
+}
+
+/* 1. 태양력 날짜 (크게, 탭하면 전체 캘린더) */
+.date-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 4px 12px;
+  border-radius: 12px;
+  cursor: pointer;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  transition: background 120ms ease-out, transform 120ms ease-out;
+}
+.date-btn:active { background: var(--blue-soft); transform: scale(.98); }
+.solar-date {
+  margin: 0;
+  font-size: 27px;
+  font-weight: 700;
+  color: var(--blue);
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+}
+/* 2. 유대력 날짜 (작게) */
+.hebrew-date {
+  margin-top: 5px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--blue);
+  letter-spacing: -0.01em;
+}
+
+/* 3. 주간 파라샤 제목 */
+.parasha-name {
+  margin-top: 14px;
+  font-size: 21px;
+  font-weight: 700;
+  color: var(--muted);
+  letter-spacing: -0.01em;
+}
+.parasha-he-sub {
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 1px;
+}
+
+/* 4. 토라포션 범위 */
+.group-label {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--muted);
+  margin-top: 10px;
+}
+.torah-range {
+  font-size: 16.5px;
+  font-weight: 700;
+  color: var(--blue);
+  margin-top: 2px;
+}
+
+/* 5. 오늘의 알리야 & 6. 하프타라 (나란히 깔끔하게) */
+.pair-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 18px;
+  padding: 0 2px;
+}
+.pair-col {
+  text-align: center;
+  min-width: 0;
+  display: flex;
+}
+.pair-btn {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  padding: 10px 8px 11px;
+  border-radius: 14px;
+  cursor: pointer;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  transition: background 120ms ease-out, border-color 120ms ease-out, transform 120ms ease-out;
+}
+.pair-btn:active { background: var(--blue-soft); transform: scale(.97); }
+.pair-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+.pair-val {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--blue);
+  margin-top: 3px;
+  line-height: 1.3;
+}
+.pair-btn.done .pair-val {
+  color: var(--green);
+}
+/* 5-1. 오늘의 알리야 — 사각 틀 없이 글씨 색(앰버/골드)으로만 강조, 하프타라는 기본 톤 */
+.pair-btn.aliyah-card {
+  padding-left: 6px;
+  padding-right: 6px;
+}
+.pair-btn.aliyah-card:active {
+  background: var(--aliyah-press);
+  transform: scale(.97);
+}
+.pair-btn.aliyah-card .pair-label {
+  color: var(--aliyah-label);
+  font-weight: 600;
+}
+.pair-btn.aliyah-card .pair-val {
+  color: var(--aliyah-ink);
+}
+.pair-btn.aliyah-card.done .pair-val {
+  color: var(--aliyah-done);
+}
+.pair-btn.aliyah-card .read-dot {
+  background: var(--aliyah-done);
+}
+.pair-btn.aliyah-card:focus-visible {
+  outline: 2px solid var(--aliyah-label);
+  outline-offset: 2px;
+}
+.read-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--green);
+}
+
+/* 중앙 여백 워터마크 מועדים */
+.watermark-space {
+  flex: 1;
+  min-height: 140px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  user-select: none;
+  padding: 16px 0;
+}
+.watermark {
+  font-size: 72px;
+  font-weight: 700;
+  color: var(--watermark);
+  direction: rtl;
+  letter-spacing: 0.04em;
+  line-height: 1;
+}
+.swipe-hint {
+  margin-top: 12px;
+  font-size: 12px;
+  color: var(--muted);
+  opacity: 0.7;
+}
+
+/* 7. 메모 (화면 하단 깔끔한 미니멀 입력) */
+.memo-wrap {
+  margin-top: auto;
+  padding-top: 8px;
+}
+.memo-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  padding: 0 2px;
+}
+.memo-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.memo-status {
+  font-size: 11px;
+  color: var(--muted);
+}
+.memo-input {
+  width: 100%;
+  min-height: 82px;
+  max-height: 180px;
+  border: none;
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+  padding: 12px 14px;
+  resize: vertical;
+  outline: none;
+}
+.memo-input::placeholder { color: var(--muted); }
+.memo-input:focus { box-shadow: 0 0 0 1.5px var(--blue); }
+
+/* Desktop side nav arrows (shown gently on wide screens) */
+.side-arrow {
+  display: none;
+}
+@media (min-width: 680px) {
+  .side-arrow {
+    position: fixed;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 44px;
+    height: 44px;
+    border-radius: 999px;
+    border: none;
+    background: var(--surface);
+    color: var(--blue);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    font-size: 20px;
+  }
+  .side-arrow.prev { left: max(16px, calc(50% - 340px)); }
+  .side-arrow.next { right: max(16px, calc(50% - 340px)); }
+}
+
+/* Modal / Sheet (전체 캘린더 & 정보) */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.36);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  z-index: 50;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms ease-out;
+}
+.backdrop.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (min-width: 640px) {
+  .backdrop { align-items: center; padding: 20px; }
+}
+.sheet {
+  width: 100%;
+  max-width: 520px;
+  max-height: 86dvh;
+  overflow-y: auto;
+  background: var(--sheet-bg);
+  border-radius: 24px 24px 0 0;
+  padding: 18px 18px calc(22px + env(safe-area-inset-bottom));
+  transform: translateY(24px);
+  transition: transform 220ms cubic-bezier(.22, .61, .36, 1);
+}
+@media (min-width: 640px) {
+  .sheet { border-radius: 24px; padding-bottom: 22px; }
+}
+.backdrop.open .sheet { transform: translateY(0); }
+
+.sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+.sheet-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+.cal-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.cal-week {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+.cal-cell {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  border-radius: 12px;
+  min-height: 52px;
+  padding: 6px 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+  position: relative;
+}
+.cal-cell:active { background: var(--blue-soft); }
+.cal-cell.dim { opacity: 0.3; }
+.cal-cell.selected { background: var(--blue); color: #FFFFFF; }
+.cal-cell.today:not(.selected) { background: var(--blue-soft); color: var(--blue); }
+.cal-cell .sd { font-size: 15px; font-weight: 700; line-height: 1; }
+.cal-cell .hd { font-size: 10px; opacity: 0.65; line-height: 1.1; }
+.cal-cell .dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--amber);
+  position: absolute;
+  top: 5px;
+  right: 7px;
+}
+.cal-cell.selected .dot { background: #FFFFFF; }
+.cal-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 14px;
+  font-size: 12px;
+  color: var(--muted-strong);
+}
+
+/* Info sheet tabs */
+.seg {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  background: var(--surface);
+  border-radius: 12px;
+  padding: 3px;
+  margin-bottom: 14px;
+}
+.seg button {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--muted-strong);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  height: 36px;
+  border-radius: 9px;
+  cursor: pointer;
+}
+.seg button.active {
+  background: var(--sheet-bg);
+  color: var(--text);
+}
+.info-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 8px;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+}
+.info-row:last-child { border-bottom: none; }
+.info-row .l { font-size: 14px; font-weight: 600; }
+.info-row .s { font-size: 12px; color: var(--muted-strong); margin-top: 2px; }
+.info-row .r { font-size: 12px; font-weight: 600; color: var(--blue); text-align: right; flex-shrink: 0; }
+.info-row.done .l { color: var(--green); }
+
+/* 8. 토라포션 강의 · 도서 링크 */
+.links-wrap {
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.links-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--sub-ink);
+  padding: 0 2px 8px;
+}
+.lecture-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+  transition: transform 120ms ease-out, background 120ms ease-out;
+}
+.lecture-card:active { transform: scale(.98); background: var(--blue-soft); }
+.lecture-play { flex-shrink: 0; width: 30px; height: 30px; display: block; }
+.lecture-text { flex: 1; min-width: 0; }
+.lecture-name { display: block; font-size: 15px; font-weight: 700; line-height: 1.3; }
+.lecture-sub { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 500; color: var(--sub-ink); line-height: 1.35; }
+.lecture-list { display: flex; flex-direction: column; gap: 8px; }
+/* hidden 속성이 display:flex 를 덮어쓰지 않도록 명시 */
+.lecture-card[hidden], .playlist-link[hidden] { display: none !important; }
+.playlist-link {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 2px;
+  padding: 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--blue-ink);
+  text-decoration: none;
+}
+.playlist-link:active { opacity: .6; }
+.playlist-link:focus-visible { outline: 2px solid var(--blue-ink); outline-offset: 2px; border-radius: 6px; }
+.go-arrow { flex-shrink: 0; font-size: 13px; font-weight: 700; color: var(--blue-ink); }
+.book-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--sub-ink);
+  margin: 16px 2px 6px;
+}
+.book-list {
+  background: var(--surface);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.book-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 14px;
+  color: var(--text);
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 600;
+  border-bottom: 1px solid var(--line);
+  transition: background 120ms ease-out;
+}
+.book-link:last-child, .book-link[data-store="aladin"] { border-bottom: none; }
+.book-link[hidden] { display: none !important; }
+.book-link:active { background: var(--blue-soft); }
+.book-name { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.book-mark { flex-shrink: 0; width: 24px; height: 24px; display: block; }
+.book-link .go-arrow { font-size: 12px; }
+@media (prefers-color-scheme: dark) {
+  .book-mark .mark-frame { stroke: rgba(255, 255, 255, 0.22); stroke-width: 1; }
+}
+.lecture-card:focus-visible, .book-link:focus-visible { outline: 2px solid var(--blue-ink); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<button class="side-arrow prev" id="prevArrow" aria-label="이전 날">‹</button>
+<button class="side-arrow next" id="nextArrow" aria-label="다음 날">›</button>
+
+<div class="screen" id="screen">
+  <div class="topbar">
+    <button class="icon-btn" id="calOpenBtn" aria-label="전체 캘린더">
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+    </button>
+    <button class="today-pill hidden" id="goTodayBtn">오늘로</button>
+    <button class="icon-btn" id="infoOpenBtn" aria-label="안내 및 목록">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="12" y1="11" x2="12" y2="16"/><circle cx="12" cy="7.5" r=".7" fill="currentColor" stroke="none"/></svg>
+    </button>
+  </div>
+
+  <main class="day-stage" id="stage"></main>
+
+  <!-- 8. 토라포션 강의 · 도서 (파일에 정적으로 적어 둔 링크 태그만 미니앱이 연다) -->
+  <section class="links-wrap" id="linksWrap" aria-label="토라포션 강의와 도서">
+    <div class="links-title">토라포션 강의 · 도서</div>
+    <div class="lecture-list" id="lectureList">
+      <a class="lecture-card" data-parasha="2026-09-19" href="https://www.youtube.com/watch?v=lwWUwegyIt0" hidden>
+        <svg class="lecture-play" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3.5" width="22" height="17" rx="4.5" fill="#FF0000"/><path d="M10 8.2 16.4 12 10 15.8Z" fill="#FFFFFF"/></svg>
+        <span class="lecture-text">
+          <span class="lecture-name">하아지누 강의 영상</span>
+          <span class="lecture-sub">📕토라포션 53 신명기ㅣ하아지누 האזינוㅣ증거의 노래, 구속사의 노래ㅣ강성민 목사</span>
+        </span>
+        <span class="go-arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="lecture-card" data-parasha="2026-10-10" href="https://www.youtube.com/watch?v=tag17saou74" hidden>
+        <svg class="lecture-play" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3.5" width="22" height="17" rx="4.5" fill="#FF0000"/><path d="M10 8.2 16.4 12 10 15.8Z" fill="#FFFFFF"/></svg>
+        <span class="lecture-text">
+          <span class="lecture-name">베레시트 강의 영상</span>
+          <span class="lecture-sub">5786 토라포션 창세기 &quot;베레쉬트&quot;ㅣ어둠을 비추는 빛과 같은 의인들</span>
+        </span>
+        <span class="go-arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="lecture-card" data-parasha="2026-10-17" href="https://www.youtube.com/watch?v=Ewv5RjSD-gw" hidden>
+        <svg class="lecture-play" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3.5" width="22" height="17" rx="4.5" fill="#FF0000"/><path d="M10 8.2 16.4 12 10 15.8Z" fill="#FFFFFF"/></svg>
+        <span class="lecture-text">
+          <span class="lecture-name">노아흐 강의 영상</span>
+          <span class="lecture-sub">강성민 목사의 토라포션 - '노아흐' 노아의 형상에서 발견한 예수님</span>
+        </span>
+        <span class="go-arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="lecture-card" data-parasha="2026-10-24" href="https://www.youtube.com/watch?v=Kr-VtjvdHhI" hidden>
+        <svg class="lecture-play" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3.5" width="22" height="17" rx="4.5" fill="#FF0000"/><path d="M10 8.2 16.4 12 10 15.8Z" fill="#FFFFFF"/></svg>
+        <span class="lecture-text">
+          <span class="lecture-name">레크 레카 강의 영상</span>
+          <span class="lecture-sub">토라포션 창세기 03ㅣ레크레카 לכלךㅣ화려한 세상을 떠나 약속의 땅으로 가라!</span>
+        </span>
+        <span class="go-arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="lecture-card" data-parasha="2026-10-31" href="https://www.youtube.com/watch?v=7KDhT-9hukE" hidden>
+        <svg class="lecture-play" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3.5" width="22" height="17" rx="4.5" fill="#FF0000"/><path d="M10 8.2 16.4 12 10 15.8Z" fill="#FFFFFF"/></svg>
+        <span class="lecture-text">
+          <span class="lecture-name">바예라 강의 영상</span>
+          <span class="lecture-sub">토라포션 창세기 04ㅣ '봐예라' (Vayera / וירא / 그가 보이실 것이다)ㅣ 강성민 목사</span>
+        </span>
+        <span class="go-arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="lecture-card" data-parasha="2026-11-07" href="https://www.youtube.com/watch?v=_Rf6VumkTik" hidden>
+        <svg class="lecture-play" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3.5" width="22" height="17" rx="4.5" fill="#FF0000"/><path d="M10 8.2 16.4 12 10 15.8Z" fill="#FFFFFF"/></svg>
+        <span class="lecture-text">
+          <span class="lecture-name">하예이 사라 강의 영상</span>
+          <span class="lecture-sub">토라포션 창세기 05ㅣ '하예이사라' (חַיֵּי שָׂרָה / 사라는 살아있다)ㅣ 강성민 목사</span>
+        </span>
+        <span class="go-arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="lecture-card" data-parasha="2026-11-14" href="https://www.youtube.com/watch?v=6Lq90Y-qqb4" hidden>
+        <svg class="lecture-play" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3.5" width="22" height="17" rx="4.5" fill="#FF0000"/><path d="M10 8.2 16.4 12 10 15.8Z" fill="#FFFFFF"/></svg>
+        <span class="lecture-text">
+          <span class="lecture-name">톨도트 강의 영상</span>
+          <span class="lecture-sub">토라포션 창세기 06ㅣ '톨레도트 (תוֹלְדוֹת / 두 민족의 족보)ㅣ 강성민 목사</span>
+        </span>
+        <span class="go-arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="lecture-card" data-parasha="2026-11-21" href="https://www.youtube.com/watch?v=NoJ312WiSa0" hidden>
+        <svg class="lecture-play" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3.5" width="22" height="17" rx="4.5" fill="#FF0000"/><path d="M10 8.2 16.4 12 10 15.8Z" fill="#FFFFFF"/></svg>
+        <span class="lecture-text">
+          <span class="lecture-name">바예체 강의 영상</span>
+          <span class="lecture-sub">토라포션 창세기 07ㅣ봐예쩨 ויצא 야곱이 떠나갔다ㅣ 강성민 목사</span>
+        </span>
+        <span class="go-arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="lecture-card" data-parasha="2026-11-28" href="https://www.youtube.com/watch?v=U1yxRZPdBwo" hidden>
+        <svg class="lecture-play" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3.5" width="22" height="17" rx="4.5" fill="#FF0000"/><path d="M10 8.2 16.4 12 10 15.8Z" fill="#FFFFFF"/></svg>
+        <span class="lecture-text">
+          <span class="lecture-name">바예슐라흐 강의 영상</span>
+          <span class="lecture-sub">토라포션 창세기 08ㅣ봐이쉴라흐 וישלח 야곱이 보냈다ㅣ 강성민 목사</span>
+        </span>
+        <span class="go-arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="lecture-card" data-parasha="2026-12-05" href="https://www.youtube.com/watch?v=6LXo6g1cB4s" hidden>
+        <svg class="lecture-play" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3.5" width="22" height="17" rx="4.5" fill="#FF0000"/><path d="M10 8.2 16.4 12 10 15.8Z" fill="#FFFFFF"/></svg>
+        <span class="lecture-text">
+          <span class="lecture-name">바예셰브 강의 영상</span>
+          <span class="lecture-sub">토라포션 창세기 09ㅣ봐예쉐브 וַיֵּשֶׁב 야곱이 머물렀다ㅣ 강성민 목사</span>
+        </span>
+        <span class="go-arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="lecture-card" data-parasha="2026-12-12" href="https://www.youtube.com/watch?v=Wltv_A7ys5g" hidden>
+        <svg class="lecture-play" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3.5" width="22" height="17" rx="4.5" fill="#FF0000"/><path d="M10 8.2 16.4 12 10 15.8Z" fill="#FFFFFF"/></svg>
+        <span class="lecture-text">
+          <span class="lecture-name">미케츠 강의 영상</span>
+          <span class="lecture-sub">토라포션 창세기 10ㅣ미케츠  מִקֵּץ 말세에 일어날 일들ㅣ 강성민 목사</span>
+        </span>
+        <span class="go-arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="lecture-card" data-parasha="2026-12-19" href="https://www.youtube.com/watch?v=wc0km2BXPb8" hidden>
+        <svg class="lecture-play" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3.5" width="22" height="17" rx="4.5" fill="#FF0000"/><path d="M10 8.2 16.4 12 10 15.8Z" fill="#FFFFFF"/></svg>
+        <span class="lecture-text">
+          <span class="lecture-name">바이가쉬 강의 영상</span>
+          <span class="lecture-sub">토라포션 창세기 11ㅣ봐이가쉬(Vayigash ויגש ) 유다가 예수께 가까이 갈 때에 일어날 일들ㅣ 강성민 목사</span>
+        </span>
+        <span class="go-arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="lecture-card" data-parasha="2026-12-26" href="https://www.youtube.com/watch?v=JbE_MwS6brM" hidden>
+        <svg class="lecture-play" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3.5" width="22" height="17" rx="4.5" fill="#FF0000"/><path d="M10 8.2 16.4 12 10 15.8Z" fill="#FFFFFF"/></svg>
+        <span class="lecture-text">
+          <span class="lecture-name">바예히 강의 영상</span>
+          <span class="lecture-sub">토라포션 창세기 12ㅣ봐예히(Vayechi ויחי ) 야곱이 살았다 17년동안ㅣ 강성민 목사</span>
+        </span>
+        <span class="go-arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="lecture-card" data-parasha="2027-01-02" href="https://www.youtube.com/watch?v=M0vt1T7bPOg" hidden>
+        <svg class="lecture-play" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3.5" width="22" height="17" rx="4.5" fill="#FF0000"/><path d="M10 8.2 16.4 12 10 15.8Z" fill="#FFFFFF"/></svg>
+        <span class="lecture-text">
+          <span class="lecture-name">쉐모트 강의 영상</span>
+          <span class="lecture-sub">토라포션 출애굽기ㅣ13 쉐모트(Shemot,  שמות ) 기억해야할 이름들ㅣ 강성민 목사</span>
+        </span>
+        <span class="go-arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="lecture-card" data-parasha="2027-01-09" href="https://www.youtube.com/watch?v=hy3oKB-Pgf0" hidden>
+        <svg class="lecture-play" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3.5" width="22" height="17" rx="4.5" fill="#FF0000"/><path d="M10 8.2 16.4 12 10 15.8Z" fill="#FFFFFF"/></svg>
+        <span class="lecture-text">
+          <span class="lecture-name">바에라 강의 영상</span>
+          <span class="lecture-sub">토라포션 출애굽기ㅣ14 봐에라(Va’era, וארא) 하나님의 자기계시ㅣ 강성민 목사</span>
+        </span>
+        <span class="go-arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="lecture-card" data-parasha="2027-01-16" href="https://www.youtube.com/watch?v=ll8ykbhQKok" hidden>
+        <svg class="lecture-play" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3.5" width="22" height="17" rx="4.5" fill="#FF0000"/><path d="M10 8.2 16.4 12 10 15.8Z" fill="#FFFFFF"/></svg>
+        <span class="lecture-text">
+          <span class="lecture-name">보 강의 영상</span>
+          <span class="lecture-sub">토라포션 출애굽기 15ㅣ 보 (Bo, בֹא) 들어가라ㅣ 강성민 목사</span>
+        </span>
+        <span class="go-arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="lecture-card" data-parasha="2027-01-23" href="https://www.youtube.com/watch?v=WbWPS_WnpG8" hidden>
+        <svg class="lecture-play" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3.5" width="22" height="17" rx="4.5" fill="#FF0000"/><path d="M10 8.2 16.4 12 10 15.8Z" fill="#FFFFFF"/></svg>
+        <span class="lecture-text">
+          <span class="lecture-name">베샬라흐 강의 영상</span>
+          <span class="lecture-sub">토라포션 출애굽기 16ㅣ 베살라흐 (בשלח) 보낸 후에ㅣ 강성민 목사</span>
+        </span>
+        <span class="go-arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="lecture-card" data-parasha="2027-01-30" href="https://www.youtube.com/watch?v=SKm_bmandng" hidden>
+        <svg class="lecture-play" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3.5" width="22" height="17" rx="4.5" fill="#FF0000"/><path d="M10 8.2 16.4 12 10 15.8Z" fill="#FFFFFF"/></svg>
+        <span class="lecture-text">
+          <span class="lecture-name">이트로 강의 영상</span>
+          <span class="lecture-sub">📕토라포션 출애굽기 17ㅣ 이트로 (יִתְרֹו) 남은 자의 귀환ㅣ강성민 목사</span>
+        </span>
+        <span class="go-arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="lecture-card" data-parasha="2027-02-06" href="https://www.youtube.com/watch?v=cbtxptRCyWw" hidden>
+        <svg class="lecture-play" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3.5" width="22" height="17" rx="4.5" fill="#FF0000"/><path d="M10 8.2 16.4 12 10 15.8Z" fill="#FFFFFF"/></svg>
+        <span class="lecture-text">
+          <span class="lecture-name">미쉬파팀 강의 영상</span>
+          <span class="lecture-sub">📕토라포션 출애굽기 18ㅣ 미쉬파팀 (משפטים) 판례들ㅣ강성민 목사</span>
+        </span>
+        <span class="go-arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="lecture-card" data-parasha="2027-02-13" href="https://www.youtube.com/watch?v=1J9BzeMgv-8" hidden>
+        <svg class="lecture-play" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3.5" width="22" height="17" rx="4.5" fill="#FF0000"/><path d="M10 8.2 16.4 12 10 15.8Z" fill="#FFFFFF"/></svg>
+        <span class="lecture-text">
+          <span class="lecture-name">테루마 강의 영상</span>
+          <span class="lecture-sub">강성민 목사의 토라포션 - ‘테루마’ 세상에서 천국의 모형을 세우는 원리</span>
+        </span>
+        <span class="go-arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="lecture-card" data-parasha="2027-02-20" href="https://www.youtube.com/watch?v=bs71QjzKo-w" hidden>
+        <svg class="lecture-play" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3.5" width="22" height="17" rx="4.5" fill="#FF0000"/><path d="M10 8.2 16.4 12 10 15.8Z" fill="#FFFFFF"/></svg>
+        <span class="lecture-text">
+          <span class="lecture-name">테차베 강의 영상</span>
+          <span class="lecture-sub">📕토라포션 출애굽기 20ㅣ테짜베 (תצוה, 명령해라) 제사장을 향한 2가지 명령ㅣ강성민 목사</span>
+        </span>
+        <span class="go-arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="lecture-card" data-parasha="2027-02-27" href="https://www.youtube.com/watch?v=mnT_gRnpz4M" hidden>
+        <svg class="lecture-play" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3.5" width="22" height="17" rx="4.5" fill="#FF0000"/><path d="M10 8.2 16.4 12 10 15.8Z" fill="#FFFFFF"/></svg>
+        <span class="lecture-text">
+          <span class="lecture-name">키 티사 강의 영상</span>
+          <span class="lecture-sub">📕토라포션 출애굽기 21ㅣ 키티싸 (כי תשא) 머리를 들 때에ㅣ강성민 목사</span>
+        </span>
+        <span class="go-arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="lecture-card" data-parasha="2027-03-06" href="https://www.youtube.com/watch?v=PKmi1pi6nfs" hidden>
+        <svg class="lecture-play" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3.5" width="22" height="17" rx="4.5" fill="#FF0000"/><path d="M10 8.2 16.4 12 10 15.8Z" fill="#FFFFFF"/></svg>
+        <span class="lecture-text">
+          <span class="lecture-name">바야크헬 강의 영상</span>
+          <span class="lecture-sub">📕토라포션 출애굽기 22ㅣ 봐야크헬(ויקהל) 교회의 완성ㅣ강성민 목사</span>
+        </span>
+        <span class="go-arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="lecture-card" data-parasha="2027-03-13" href="https://www.youtube.com/watch?v=Nz3djkO6mnw" hidden>
+        <svg class="lecture-play" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3.5" width="22" height="17" rx="4.5" fill="#FF0000"/><path d="M10 8.2 16.4 12 10 15.8Z" fill="#FFFFFF"/></svg>
+        <span class="lecture-text">
+          <span class="lecture-name">페쿠데이 강의 영상</span>
+          <span class="lecture-sub">📕토라포션 출애굽기 23ㅣ 페쿠데이(פקודי) 여호와의 방문이 있는 주간ㅣ강성민 목사</span>
+        </span>
+        <span class="go-arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="lecture-card" data-parasha="2027-03-20" href="https://www.youtube.com/watch?v=ADBVv7FssGk" hidden>
+        <svg class="lecture-play" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3.5" width="22" height="17" rx="4.5" fill="#FF0000"/><path d="M10 8.2 16.4 12 10 15.8Z" fill="#FFFFFF"/></svg>
+        <span class="lecture-text">
+          <span class="lecture-name">바이크라 강의 영상</span>
+          <span class="lecture-sub">📕토라포션 레위기 24ㅣ 봐이크라(ויקרא) 코르반, 하나님 가까이 가는 법ㅣ강성민 목사</span>
+        </span>
+        <span class="go-arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="lecture-card" data-parasha="2027-03-27" href="https://www.youtube.com/watch?v=MHpG6NVsO1c" hidden>
+        <svg class="lecture-play" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3.5" width="22" height="17" rx="4.5" fill="#FF0000"/><path d="M10 8.2 16.4 12 10 15.8Z" fill="#FFFFFF"/></svg>
+        <span class="lecture-text">
+          <span class="lecture-name">차브 강의 영상</span>
+          <span class="lecture-sub">📕토라포션 레위기 25ㅣ 짜브(צַו: 명령하다) 제단의 불, 거룩한 옷 그리고 성찬ㅣ강성민 목사</span>
+        </span>
+        <span class="go-arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="lecture-card" data-parasha="2027-04-03" href="https://www.youtube.com/watch?v=HUghnYMtsxA" hidden>
+        <svg class="lecture-play" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3.5" width="22" height="17" rx="4.5" fill="#FF0000"/><path d="M10 8.2 16.4 12 10 15.8Z" fill="#FFFFFF"/></svg>
+        <span class="lecture-text">
+          <span class="lecture-name">쉐미니 강의 영상</span>
+          <span class="lecture-sub">토라포션 레위기ㅣ쉐미니(שמיני) 8번째 날ㅣ새로운 시작</span>
+        </span>
+        <span class="go-arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="lecture-card" data-parasha="2027-04-10" href="https://www.youtube.com/watch?v=LC757Ch2YIo" hidden>
+        <svg class="lecture-play" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3.5" width="22" height="17" rx="4.5" fill="#FF0000"/><path d="M10 8.2 16.4 12 10 15.8Z" fill="#FFFFFF"/></svg>
+        <span class="lecture-text">
+          <span class="lecture-name">타즈리아 강의 영상</span>
+          <span class="lecture-sub">📕토라포션 레위기 27ㅣ타쯔리아(תזריע) 교회는 잉태하고 출산한다ㅣ강성민 목사</span>
+        </span>
+        <span class="go-arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="lecture-card" data-parasha="2027-04-17" href="https://www.youtube.com/watch?v=mE98riSW408" hidden>
+        <svg class="lecture-play" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3.5" width="22" height="17" rx="4.5" fill="#FF0000"/><path d="M10 8.2 16.4 12 10 15.8Z" fill="#FFFFFF"/></svg>
+        <span class="lecture-text">
+          <span class="lecture-name">메초라 강의 영상</span>
+          <span class="lecture-sub">📕토라포션 레위기 28ㅣ메쪼라(מצרע) 인생의 곰팡이를 제거하라ㅣ강성민 목사</span>
+        </span>
+        <span class="go-arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="lecture-card" data-parasha="2027-05-01" href="https://www.youtube.com/watch?v=jUmC4ncFAnw" hidden>
+        <svg class="lecture-play" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3.5" width="22" height="17" rx="4.5" fill="#FF0000"/><path d="M10 8.2 16.4 12 10 15.8Z" fill="#FFFFFF"/></svg>
+        <span class="lecture-text">
+          <span class="lecture-name">아하레이 모트 강의 영상</span>
+          <span class="lecture-sub">📕토라포션 레위기 29ㅣ아하레이 모트(אחרי מות) 죽은 후에 더 가까이ㅣ강성민 목사</span>
+        </span>
+        <span class="go-arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="lecture-card" data-parasha="2027-05-08" href="https://www.youtube.com/watch?v=1UD0qBOkEXs" hidden>
+        <svg class="lecture-play" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3.5" width="22" height="17" rx="4.5" fill="#FF0000"/><path d="M10 8.2 16.4 12 10 15.8Z" fill="#FFFFFF"/></svg>
+        <span class="lecture-text">
+          <span class="lecture-name">케도쉼 강의 영상</span>
+          <span class="lecture-sub">📕토라포션 레위기 30ㅣ케도쉼 קדשיםㅣ언약백성의 유니크 UNIQUEㅣ강성민 목사</span>
+        </span>
+        <span class="go-arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="lecture-card" data-parasha="2027-05-15" href="https://www.youtube.com/watch?v=ylxRfNGwUKk" hidden>
+        <svg class="lecture-play" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3.5" width="22" height="17" rx="4.5" fill="#FF0000"/><path d="M10 8.2 16.4 12 10 15.8Z" fill="#FFFFFF"/></svg>
+        <span class="lecture-text">
+          <span class="lecture-name">에모르 강의 영상</span>
+          <span class="lecture-sub">강성민 목사의 토라포션 - '에모르' 나의 말과 주님의 말씀을 분별합시다</span>
+        </span>
+        <span class="go-arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="lecture-card" data-parasha="2027-05-22" href="https://www.youtube.com/watch?v=QnFwnvI7g8o" hidden>
+        <svg class="lecture-play" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3.5" width="22" height="17" rx="4.5" fill="#FF0000"/><path d="M10 8.2 16.4 12 10 15.8Z" fill="#FFFFFF"/></svg>
+        <span class="lecture-text">
+          <span class="lecture-name">베하르·베후코타이 강의 영상</span>
+          <span class="lecture-sub">📕토라포션 레위기 32-33ㅣ베하르-베후코타이 בהר בחקתיㅣ약속이 잉태되는 시간, 약속이 잉태되는 장소ㅣ강성민 목사</span>
+        </span>
+        <span class="go-arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="lecture-card" data-parasha="2027-05-29" href="https://www.youtube.com/watch?v=QnFwnvI7g8o" hidden>
+        <svg class="lecture-play" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3.5" width="22" height="17" rx="4.5" fill="#FF0000"/><path d="M10 8.2 16.4 12 10 15.8Z" fill="#FFFFFF"/></svg>
+        <span class="lecture-text">
+          <span class="lecture-name">베하르·베후코타이 강의 영상</span>
+          <span class="lecture-sub">📕토라포션 레위기 32-33ㅣ베하르-베후코타이 בהר בחקתיㅣ약속이 잉태되는 시간, 약속이 잉태되는 장소ㅣ강성민 목사</span>
+        </span>
+        <span class="go-arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="lecture-card" data-parasha="2027-06-05" href="https://www.youtube.com/watch?v=AtFh-QC7Ajo" hidden>
+        <svg class="lecture-play" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3.5" width="22" height="17" rx="4.5" fill="#FF0000"/><path d="M10 8.2 16.4 12 10 15.8Z" fill="#FFFFFF"/></svg>
+        <span class="lecture-text">
+          <span class="lecture-name">바미드바르 강의 영상</span>
+          <span class="lecture-sub">📕토라포션 민수기 34ㅣ베미드바르 בְּמִדְבַּרㅣ민수기를 읽는 방법ㅣ강성민 목사</span>
+        </span>
+        <span class="go-arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="lecture-card" data-parasha="2027-06-19" href="https://www.youtube.com/watch?v=v3MbB0MJFlA" hidden>
+        <svg class="lecture-play" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3.5" width="22" height="17" rx="4.5" fill="#FF0000"/><path d="M10 8.2 16.4 12 10 15.8Z" fill="#FFFFFF"/></svg>
+        <span class="lecture-text">
+          <span class="lecture-name">나소 강의 영상</span>
+          <span class="lecture-sub">📕토라포션 35 민수기ㅣ나쏘 נשאㅣ레위인과 나실인ㅣ강성민 목사</span>
+        </span>
+        <span class="go-arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="lecture-card" data-parasha="2027-06-26" href="https://www.youtube.com/watch?v=YNA38KYwEto" hidden>
+        <svg class="lecture-play" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3.5" width="22" height="17" rx="4.5" fill="#FF0000"/><path d="M10 8.2 16.4 12 10 15.8Z" fill="#FFFFFF"/></svg>
+        <span class="lecture-text">
+          <span class="lecture-name">베하알로트카 강의 영상</span>
+          <span class="lecture-sub">📕토라포션 36 민수기ㅣ베하알로트카 בְּהַעֲלֹתךָㅣ영혼의 등불을 켜라ㅣ강성민 목사</span>
+        </span>
+        <span class="go-arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="lecture-card" data-parasha="2027-07-03" href="https://www.youtube.com/watch?v=fm8-6zaDiHE" hidden>
+        <svg class="lecture-play" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3.5" width="22" height="17" rx="4.5" fill="#FF0000"/><path d="M10 8.2 16.4 12 10 15.8Z" fill="#FFFFFF"/></svg>
+        <span class="lecture-text">
+          <span class="lecture-name">쉘라흐 레카 강의 영상</span>
+          <span class="lecture-sub">📕토라포션 37 민수기ㅣ쉘라흐 레카 שְׁלַח־לְךָ ㅣ열 두 정탐꾼 사건ㅣ강성민 목사</span>
+        </span>
+        <span class="go-arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="lecture-card" data-parasha="2027-07-10" href="https://www.youtube.com/watch?v=vD4OlIWF3FE" hidden>
+        <svg class="lecture-play" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3.5" width="22" height="17" rx="4.5" fill="#FF0000"/><path d="M10 8.2 16.4 12 10 15.8Z" fill="#FFFFFF"/></svg>
+        <span class="lecture-text">
+          <span class="lecture-name">코라흐 강의 영상</span>
+          <span class="lecture-sub">📕토라포션 38 민수기ㅣ코라흐 קרחㅣ고라와 다단, 아비람과 온ㅣ강성민 목사</span>
+        </span>
+        <span class="go-arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="lecture-card" data-parasha="2027-07-17" href="https://www.youtube.com/watch?v=EdNkIUGZP70" hidden>
+        <svg class="lecture-play" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3.5" width="22" height="17" rx="4.5" fill="#FF0000"/><path d="M10 8.2 16.4 12 10 15.8Z" fill="#FFFFFF"/></svg>
+        <span class="lecture-text">
+          <span class="lecture-name">후카트 강의 영상</span>
+          <span class="lecture-sub">📕토라포션 39 민수기ㅣ후카트 חֻקַּתㅣ성경 속의 비밀들ㅣ강성민 목사</span>
+        </span>
+        <span class="go-arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="lecture-card" data-parasha="2027-07-17" href="https://www.youtube.com/watch?v=cGYUt8uP49M" hidden>
+        <svg class="lecture-play" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3.5" width="22" height="17" rx="4.5" fill="#FF0000"/><path d="M10 8.2 16.4 12 10 15.8Z" fill="#FFFFFF"/></svg>
+        <span class="lecture-text">
+          <span class="lecture-name">발락 강의 영상</span>
+          <span class="lecture-sub">📕토라포션 40 민수기ㅣ발락크 בלקㅣ발람 선지자의 치명적인 실수ㅣ강성민 목사</span>
+        </span>
+        <span class="go-arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="lecture-card" data-parasha="2027-07-24" href="https://www.youtube.com/watch?v=BIpoPMIcUtA" hidden>
+        <svg class="lecture-play" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3.5" width="22" height="17" rx="4.5" fill="#FF0000"/><path d="M10 8.2 16.4 12 10 15.8Z" fill="#FFFFFF"/></svg>
+        <span class="lecture-text">
+          <span class="lecture-name">피느하스 강의 영상</span>
+          <span class="lecture-sub">📕토라포션 41 민수기ㅣ핀하스 פינחסㅣ카이로스에는 여지를 남기지 말라ㅣ강성민 목사</span>
+        </span>
+        <span class="go-arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="lecture-card" data-parasha="2027-07-31" href="https://www.youtube.com/watch?v=_9J9OYA6ibQ" hidden>
+        <svg class="lecture-play" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3.5" width="22" height="17" rx="4.5" fill="#FF0000"/><path d="M10 8.2 16.4 12 10 15.8Z" fill="#FFFFFF"/></svg>
+        <span class="lecture-text">
+          <span class="lecture-name">마토트·마세이 강의 영상</span>
+          <span class="lecture-sub">📕토라포션 42-43 민수기ㅣ마토트-마세이 מסעי מטותㅣ민수기의 마지막에 일어난 일들ㅣ강성민 목사</span>
+        </span>
+        <span class="go-arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="lecture-card" data-parasha="2027-08-07" href="https://www.youtube.com/watch?v=v9ha-dQqrP8" hidden>
+        <svg class="lecture-play" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3.5" width="22" height="17" rx="4.5" fill="#FF0000"/><path d="M10 8.2 16.4 12 10 15.8Z" fill="#FFFFFF"/></svg>
+        <span class="lecture-text">
+          <span class="lecture-name">데바림 강의 영상</span>
+          <span class="lecture-sub">토라포션 신명기 2024ㅣ데바림 דבריםㅣ천국에 합당한 사람 만들기</span>
+        </span>
+        <span class="go-arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="lecture-card" data-parasha="2027-08-14" href="https://www.youtube.com/watch?v=moKL7syAXQ8" hidden>
+        <svg class="lecture-play" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3.5" width="22" height="17" rx="4.5" fill="#FF0000"/><path d="M10 8.2 16.4 12 10 15.8Z" fill="#FFFFFF"/></svg>
+        <span class="lecture-text">
+          <span class="lecture-name">바에트하난 강의 영상</span>
+          <span class="lecture-sub">📕토라포션 45 신명기ㅣ봐에트하난 וָאֶתְחַנַּןㅣ기도를 배우는 주간ㅣ강성민 목사</span>
+        </span>
+        <span class="go-arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="lecture-card" data-parasha="2027-08-21" href="https://www.youtube.com/watch?v=7Aylt7c6nlA" hidden>
+        <svg class="lecture-play" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3.5" width="22" height="17" rx="4.5" fill="#FF0000"/><path d="M10 8.2 16.4 12 10 15.8Z" fill="#FFFFFF"/></svg>
+        <span class="lecture-text">
+          <span class="lecture-name">에케브 강의 영상</span>
+          <span class="lecture-sub">📕토라포션 46 신명기ㅣ에케브 עקבㅣ이번 주, 순종의 결과물이 나타난다ㅣ강성민 목사</span>
+        </span>
+        <span class="go-arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="lecture-card" data-parasha="2027-08-28" href="https://www.youtube.com/watch?v=Qd6KIPW_-GQ" hidden>
+        <svg class="lecture-play" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3.5" width="22" height="17" rx="4.5" fill="#FF0000"/><path d="M10 8.2 16.4 12 10 15.8Z" fill="#FFFFFF"/></svg>
+        <span class="lecture-text">
+          <span class="lecture-name">레에 강의 영상</span>
+          <span class="lecture-sub">📕토라포션 47 신명기ㅣ르에 רְאֵהㅣ복과 저주의 원리ㅣ강성민 목사</span>
+        </span>
+        <span class="go-arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="lecture-card" data-parasha="2027-09-04" href="https://www.youtube.com/watch?v=GLvwR2fsTN0" hidden>
+        <svg class="lecture-play" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3.5" width="22" height="17" rx="4.5" fill="#FF0000"/><path d="M10 8.2 16.4 12 10 15.8Z" fill="#FFFFFF"/></svg>
+        <span class="lecture-text">
+          <span class="lecture-name">쇼프팀 강의 영상</span>
+          <span class="lecture-sub">📕토라포션 48 신명기ㅣ쇼프팀 שפטיםㅣ지도자의 조건ㅣ강성민 목사</span>
+        </span>
+        <span class="go-arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="lecture-card" data-parasha="2027-09-11" href="https://www.youtube.com/watch?v=yhgrfuJoNJk" hidden>
+        <svg class="lecture-play" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3.5" width="22" height="17" rx="4.5" fill="#FF0000"/><path d="M10 8.2 16.4 12 10 15.8Z" fill="#FFFFFF"/></svg>
+        <span class="lecture-text">
+          <span class="lecture-name">키 테체 강의 영상</span>
+          <span class="lecture-sub">📕토라포션 49 신명기ㅣ키테쩨 כּיתצאㅣ너희가 나갈 때에</span>
+        </span>
+        <span class="go-arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="lecture-card" data-parasha="2027-09-18" href="https://www.youtube.com/watch?v=Xd1TjxKvRa4" hidden>
+        <svg class="lecture-play" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3.5" width="22" height="17" rx="4.5" fill="#FF0000"/><path d="M10 8.2 16.4 12 10 15.8Z" fill="#FFFFFF"/></svg>
+        <span class="lecture-text">
+          <span class="lecture-name">키 타보 강의 영상</span>
+          <span class="lecture-sub">강성민 목사의 토라 포션 - ‘키 타보’ 신명기에서 미리 보는 천국과 지옥</span>
+        </span>
+        <span class="go-arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="lecture-card" data-parasha="2027-09-25" href="https://www.youtube.com/watch?v=aY9zK881YsU" hidden>
+        <svg class="lecture-play" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3.5" width="22" height="17" rx="4.5" fill="#FF0000"/><path d="M10 8.2 16.4 12 10 15.8Z" fill="#FFFFFF"/></svg>
+        <span class="lecture-text">
+          <span class="lecture-name">니차빔 강의 영상</span>
+          <span class="lecture-sub">강성민 목사의 토라 포션 - ‘니짜빔’ 천국과 지옥은 가까운 곳에 있습니다</span>
+        </span>
+        <span class="go-arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="lecture-card" data-parasha="2027-09-25" href="https://www.youtube.com/watch?v=rNkw31Jrbvk" hidden>
+        <svg class="lecture-play" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3.5" width="22" height="17" rx="4.5" fill="#FF0000"/><path d="M10 8.2 16.4 12 10 15.8Z" fill="#FFFFFF"/></svg>
+        <span class="lecture-text">
+          <span class="lecture-name">바옐레크 강의 영상</span>
+          <span class="lecture-sub">📕토라포션 52 신명기ㅣ봐옐렉 וילכㅣ모세가 남긴 3가지 유산ㅣ강성민 목사</span>
+        </span>
+        <span class="go-arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="lecture-card" data-parasha="fallback" href="https://youtube.com/playlist?list=PLt6ue_gDdeWojvDmXhtOMFCJtx52Dq3jz" hidden>
+        <svg class="lecture-play" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="3.5" width="22" height="17" rx="4.5" fill="#FF0000"/><path d="M10 8.2 16.4 12 10 15.8Z" fill="#FFFFFF"/></svg>
+        <span class="lecture-text">
+          <span class="lecture-name">토라포션 강의 전체 재생목록</span>
+          <span class="lecture-sub">바이블도슨트 유튜브 재생목록</span>
+        </span>
+        <span class="go-arrow" aria-hidden="true">↗</span>
+      </a>
+    </div>
+    <a class="playlist-link" id="playlistLink" href="https://youtube.com/playlist?list=PLt6ue_gDdeWojvDmXhtOMFCJtx52Dq3jz" hidden>토라포션 강의 전체 재생목록 <span aria-hidden="true">↗</span></a>
+    <div class="book-label" id="bookLabel">바이블도슨트 도서 · 창세기</div>
+    <div class="book-list" id="bookList">
+      <a class="book-link" data-book="gen" data-store="mall" href="https://bibledocent.cafe24.com/product/%EC%B0%BD%EC%84%B8%EA%B8%B0-%ED%86%A0%EB%9D%BC%ED%8F%AC%EC%85%98%EB%B0%94%EC%9D%B4%EB%B8%94%EB%8F%84%EC%8A%A8%ED%8A%B8-%EA%B0%95%EC%84%B1%EB%AF%BC-%EB%AA%A9%EC%82%AC/24/category/42/display/1/" hidden><span class="book-name"><svg class="book-mark" viewBox="0 0 24 24" aria-hidden="true"><rect class="mark-frame" x="0.5" y="0.5" width="23" height="23" rx="5.5" fill="#111111"/><path fill="#FFFFFF" fill-rule="evenodd" d="M7.4 5.6H12.2C14.9 5.6 16.6 7 16.6 9.2C16.6 10.7 15.8 11.8 14.4 12.2C16.2 12.6 17.3 13.9 17.3 15.5C17.3 17.5 15.5 18.4 12.7 18.4H7.4ZM9.7 7.7V10.8H12.1C13.3 10.8 14.1 10.2 14.1 9.25C14.1 8.3 13.3 7.7 12.1 7.7ZM9.7 12.9V16.3H12.6C13.9 16.3 14.8 15.6 14.8 14.6C14.8 13.6 13.9 12.9 12.6 12.9Z"/></svg><span>바이블도슨트몰</span></span><span class="go-arrow" aria-hidden="true">↗</span></a>
+      <a class="book-link" data-book="gen" data-store="naver" href="https://smartstore.naver.com/bibledocent/products/12941053790" hidden><span class="book-name"><svg class="book-mark" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6" fill="#03C75A"/><path fill="#FFFFFF" d="M7 5.6H10.2L14.3 12V5.6H17V18.4H13.8L9.7 11.9V18.4H7Z"/></svg><span>네이버 스토어</span></span><span class="go-arrow" aria-hidden="true">↗</span></a>
+      <a class="book-link" data-book="gen" data-store="kyobo" href="https://ebook-product.kyobobook.co.kr/ebook/E000012716515" hidden><span class="book-name"><svg class="book-mark" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6" fill="#003477"/><path fill="#FFFFFF" d="M6.6 5.6H9.2V11L13.7 5.6H16.9L11.9 11.4L17.2 18.4H13.9L9.2 12.4V18.4H6.6Z"/></svg><span>교보문고 e북</span></span><span class="go-arrow" aria-hidden="true">↗</span></a>
+      <a class="book-link" data-book="gen" data-store="yes24" href="https://www.yes24.com/product/goods/188704214" hidden><span class="book-name"><svg class="book-mark" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6" fill="#0080FF"/><path fill="#FFFFFF" d="M6.2 5.6H9.3L12 10.4L14.7 5.6H17.8L13.4 13V18.4H10.6V13Z"/></svg><span>예스24 e북</span></span><span class="go-arrow" aria-hidden="true">↗</span></a>
+      <a class="book-link" data-book="gen" data-store="aladin" href="https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=393802556" hidden><span class="book-name"><svg class="book-mark" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6" fill="#FB2888"/><path fill="#FFFFFF" fill-rule="evenodd" d="M12 5.2L18.6 18.4H15.9L14.7 15.8H9.3L8.1 18.4H5.4ZM10.4 13.4H13.6L12 9.9Z"/></svg><span>알라딘 e북</span></span><span class="go-arrow" aria-hidden="true">↗</span></a>
+      <a class="book-link" data-book="exo" data-store="mall" href="https://bibledocent.cafe24.com/product/%EC%B6%9C%EC%95%A0%EA%B5%BD%EA%B8%B0-%ED%86%A0%EB%9D%BC%ED%8F%AC%EC%85%98-%EB%B0%94%EC%9D%B4%EB%B8%94%EB%8F%84%EC%8A%A8%ED%8A%B8-%EA%B0%95%EC%84%B1%EB%AF%BC-%EB%AA%A9%EC%82%AC/25/category/42/display/1/" hidden><span class="book-name"><svg class="book-mark" viewBox="0 0 24 24" aria-hidden="true"><rect class="mark-frame" x="0.5" y="0.5" width="23" height="23" rx="5.5" fill="#111111"/><path fill="#FFFFFF" fill-rule="evenodd" d="M7.4 5.6H12.2C14.9 5.6 16.6 7 16.6 9.2C16.6 10.7 15.8 11.8 14.4 12.2C16.2 12.6 17.3 13.9 17.3 15.5C17.3 17.5 15.5 18.4 12.7 18.4H7.4ZM9.7 7.7V10.8H12.1C13.3 10.8 14.1 10.2 14.1 9.25C14.1 8.3 13.3 7.7 12.1 7.7ZM9.7 12.9V16.3H12.6C13.9 16.3 14.8 15.6 14.8 14.6C14.8 13.6 13.9 12.9 12.6 12.9Z"/></svg><span>바이블도슨트몰</span></span><span class="go-arrow" aria-hidden="true">↗</span></a>
+      <a class="book-link" data-book="exo" data-store="naver" href="https://smartstore.naver.com/bibledocent/products/13038519454" hidden><span class="book-name"><svg class="book-mark" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6" fill="#03C75A"/><path fill="#FFFFFF" d="M7 5.6H10.2L14.3 12V5.6H17V18.4H13.8L9.7 11.9V18.4H7Z"/></svg><span>네이버 스토어</span></span><span class="go-arrow" aria-hidden="true">↗</span></a>
+      <a class="book-link" data-book="exo" data-store="kyobo" href="https://ebook-product.kyobobook.co.kr/ebook/E000012716517" hidden><span class="book-name"><svg class="book-mark" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6" fill="#003477"/><path fill="#FFFFFF" d="M6.6 5.6H9.2V11L13.7 5.6H16.9L11.9 11.4L17.2 18.4H13.9L9.2 12.4V18.4H6.6Z"/></svg><span>교보문고 e북</span></span><span class="go-arrow" aria-hidden="true">↗</span></a>
+      <a class="book-link" data-book="exo" data-store="yes24" href="https://www.yes24.com/product/goods/188704237" hidden><span class="book-name"><svg class="book-mark" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6" fill="#0080FF"/><path fill="#FFFFFF" d="M6.2 5.6H9.3L12 10.4L14.7 5.6H17.8L13.4 13V18.4H10.6V13Z"/></svg><span>예스24 e북</span></span><span class="go-arrow" aria-hidden="true">↗</span></a>
+      <a class="book-link" data-book="exo" data-store="aladin" href="https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=393802572" hidden><span class="book-name"><svg class="book-mark" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6" fill="#FB2888"/><path fill="#FFFFFF" fill-rule="evenodd" d="M12 5.2L18.6 18.4H15.9L14.7 15.8H9.3L8.1 18.4H5.4ZM10.4 13.4H13.6L12 9.9Z"/></svg><span>알라딘 e북</span></span><span class="go-arrow" aria-hidden="true">↗</span></a>
+      <a class="book-link" data-book="lev" data-store="mall" href="https://bibledocent.cafe24.com/product/%EA%B0%95%EC%84%B1%EB%AF%BC-%EB%AA%A9%EC%82%AC%EC%9D%98-%EB%B0%94%EC%9D%B4%EB%B8%94%EB%8F%84%EC%8A%A8%ED%8A%B8-%EB%A0%88%EC%9C%84%EA%B8%B0-%ED%86%A0%EB%9D%BC%ED%8F%AC%EC%85%98/26/category/42/display/1/" hidden><span class="book-name"><svg class="book-mark" viewBox="0 0 24 24" aria-hidden="true"><rect class="mark-frame" x="0.5" y="0.5" width="23" height="23" rx="5.5" fill="#111111"/><path fill="#FFFFFF" fill-rule="evenodd" d="M7.4 5.6H12.2C14.9 5.6 16.6 7 16.6 9.2C16.6 10.7 15.8 11.8 14.4 12.2C16.2 12.6 17.3 13.9 17.3 15.5C17.3 17.5 15.5 18.4 12.7 18.4H7.4ZM9.7 7.7V10.8H12.1C13.3 10.8 14.1 10.2 14.1 9.25C14.1 8.3 13.3 7.7 12.1 7.7ZM9.7 12.9V16.3H12.6C13.9 16.3 14.8 15.6 14.8 14.6C14.8 13.6 13.9 12.9 12.6 12.9Z"/></svg><span>바이블도슨트몰</span></span><span class="go-arrow" aria-hidden="true">↗</span></a>
+      <a class="book-link" data-book="lev" data-store="naver" href="https://smartstore.naver.com/bibledocent/products/13457591274" hidden><span class="book-name"><svg class="book-mark" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6" fill="#03C75A"/><path fill="#FFFFFF" d="M7 5.6H10.2L14.3 12V5.6H17V18.4H13.8L9.7 11.9V18.4H7Z"/></svg><span>네이버 스토어</span></span><span class="go-arrow" aria-hidden="true">↗</span></a>
+      <a class="book-link" data-book="lev" data-store="kyobo" href="https://ebook-product.kyobobook.co.kr/ebook/E000013014272" hidden><span class="book-name"><svg class="book-mark" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6" fill="#003477"/><path fill="#FFFFFF" d="M6.6 5.6H9.2V11L13.7 5.6H16.9L11.9 11.4L17.2 18.4H13.9L9.2 12.4V18.4H6.6Z"/></svg><span>교보문고 e북</span></span><span class="go-arrow" aria-hidden="true">↗</span></a>
+      <a class="book-link" data-book="lev" data-store="yes24" href="https://www.yes24.com/product/goods/189663956" hidden><span class="book-name"><svg class="book-mark" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6" fill="#0080FF"/><path fill="#FFFFFF" d="M6.2 5.6H9.3L12 10.4L14.7 5.6H17.8L13.4 13V18.4H10.6V13Z"/></svg><span>예스24 e북</span></span><span class="go-arrow" aria-hidden="true">↗</span></a>
+      <a class="book-link" data-book="lev" data-store="aladin" href="https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=393802599" hidden><span class="book-name"><svg class="book-mark" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6" fill="#FB2888"/><path fill="#FFFFFF" fill-rule="evenodd" d="M12 5.2L18.6 18.4H15.9L14.7 15.8H9.3L8.1 18.4H5.4ZM10.4 13.4H13.6L12 9.9Z"/></svg><span>알라딘 e북</span></span><span class="go-arrow" aria-hidden="true">↗</span></a>
+    </div>
+  </section>
+</div>
+
+<!-- Calendar Sheet -->
+<div class="backdrop" id="calModal">
+  <div class="sheet" role="dialog" aria-label="전체 캘린더">
+    <div class="sheet-head">
+      <h2 class="sheet-title" id="calMonthTitle"></h2>
+      <div class="cal-nav">
+        <button class="icon-btn" id="calPrevMonth" aria-label="이전 달">‹</button>
+        <button class="icon-btn" id="calNextMonth" aria-label="다음 달">›</button>
+        <button class="icon-btn" id="calCloseBtn" aria-label="닫기">×</button>
+      </div>
+    </div>
+    <div class="cal-week">
+      <div>일</div><div>월</div><div>화</div><div>수</div><div>목</div><div>금</div><div>토</div>
+    </div>
+    <div class="cal-grid" id="calGrid"></div>
+    <div class="cal-footer">
+      <span><span style="display:inline-block;width:6px;height:6px;border-radius:999px;background:var(--amber);margin-right:4px;vertical-align:middle"></span>절기 · 모에딤</span>
+      <button class="today-pill" id="calJumpToday">오늘 날짜로 이동</button>
+    </div>
+  </div>
+</div>
+
+<!-- Info Sheet (주간 알리야 / 전체 50주 / 절기) -->
+<div class="backdrop" id="infoModal">
+  <div class="sheet" role="dialog" aria-label="토라포션 안내">
+    <div class="sheet-head">
+      <h2 class="sheet-title" id="infoTitle">이번 주 · 전체 안내</h2>
+      <button class="icon-btn" id="infoCloseBtn" aria-label="닫기">×</button>
+    </div>
+    <div class="seg">
+      <button class="active" data-itab="week">주간 알리야</button>
+      <button data-itab="all">전체 50주</button>
+      <button data-itab="feasts">절기</button>
+    </div>
+    <div id="infoBody"></div>
+  </div>
+</div>
+
+<script>
+const DATA = {"parashot": [{"date": "2026-09-19", "hdate": "티슈레이 8일 5787", "name": "하아지누", "en": "Ha’azinu", "he": "האזינו", "meaning": "귀를 기울이라", "book": "신명기", "summary": "모세가 죽기 전 하늘과 땅을 증인으로 삼아 하나님의 신실하심을 노래합니다.", "torah": "신명기 32:1–52", "haftarah": "호세아 14:2–10 · 요엘 2:15–27", "haftarahNote": "Shabbat Shuva (with Ha'azinu)", "maftir": "신명기 32:48–52", "aliyot": ["신명기 32:1–6", "신명기 32:7–12", "신명기 32:13–18", "신명기 32:19–28", "신명기 32:29–39", "신명기 32:40–43", "신명기 32:44–52"]}, {"date": "2026-10-10", "hdate": "티슈레이 29일 5787", "name": "베레시트", "en": "Bereshit", "he": "בראשית", "meaning": "태초에", "book": "창세기", "summary": "천지 창조와 에덴동산, 인간의 타락과 노아 이전 세대의 이야기입니다.", "torah": "창세기 1:1–6:8", "haftarah": "사무엘상 20:18–42", "haftarahNote": "Shabbat Machar Chodesh", "maftir": "창세기 6:5–8", "aliyot": ["창세기 1:1–2:3", "창세기 2:4–19", "창세기 2:20–3:21", "창세기 3:22–4:18", "창세기 4:19–22", "창세기 4:23–5:24", "창세기 5:25–6:8"]}, {"date": "2026-10-17", "hdate": "헤쉬반 6일 5787", "name": "노아흐", "en": "Noach", "he": "נח", "meaning": "노아", "book": "창세기", "summary": "홍수 심판과 무지개 언약, 그리고 바벨탑 사건을 다룹니다.", "torah": "창세기 6:9–11:32", "haftarah": "이사야 54:1–55:5", "haftarahNote": "", "maftir": "창세기 11:29–32", "aliyot": ["창세기 6:9–22", "창세기 7:1–16", "창세기 7:17–8:14", "창세기 8:15–9:7", "창세기 9:8–17", "창세기 9:18–10:32", "창세기 11:1–32"]}, {"date": "2026-10-24", "hdate": "헤쉬반 13일 5787", "name": "레크 레카", "en": "Lech-Lecha", "he": "לך־לך", "meaning": "너를 위하여 가라", "book": "창세기", "summary": "하나님이 아브람을 부르시고 땅과 자손의 언약을 맺으시는 이야기입니다.", "torah": "창세기 12:1–17:27", "haftarah": "이사야 40:27–41:16", "haftarahNote": "", "maftir": "창세기 17:24–27", "aliyot": ["창세기 12:1–13", "창세기 12:14–13:4", "창세기 13:5–18", "창세기 14:1–20", "창세기 14:21–15:6", "창세기 15:7–17:6", "창세기 17:7–27"]}, {"date": "2026-10-31", "hdate": "헤쉬반 20일 5787", "name": "바예라", "en": "Vayera", "he": "וירא", "meaning": "그가 나타나셨다", "book": "창세기", "summary": "세 손님의 방문, 소돔과 고모라, 이삭의 탄생과 번제 시험(아케다)을 기록합니다.", "torah": "창세기 18:1–22:24", "haftarah": "열왕기하 4:1–37", "haftarahNote": "", "maftir": "창세기 22:20–24", "aliyot": ["창세기 18:1–14", "창세기 18:15–33", "창세기 19:1–20", "창세기 19:21–21:4", "창세기 21:5–21", "창세기 21:22–34", "창세기 22:1–24"]}, {"date": "2026-11-07", "hdate": "헤쉬반 27일 5787", "name": "하예이 사라", "en": "Chayei Sara", "he": "חיי שרה", "meaning": "사라의 생애", "book": "창세기", "summary": "사라의 죽음과 막벨라 굴 매입, 이삭과 리브가의 혼인 이야기입니다.", "torah": "창세기 23:1–25:18", "haftarah": "열왕기상 1:1–31", "haftarahNote": "", "maftir": "창세기 25:16–18", "aliyot": ["창세기 23:1–16", "창세기 23:17–24:9", "창세기 24:10–26", "창세기 24:27–52", "창세기 24:53–67", "창세기 25:1–11", "창세기 25:12–18"]}, {"date": "2026-11-14", "hdate": "키슬레브 4일 5787", "name": "톨도트", "en": "Toldot", "he": "תולדות", "meaning": "족보 / 후예", "book": "창세기", "summary": "야곱과 에서의 탄생, 장자권, 이삭의 우물과 축복을 다룹니다.", "torah": "창세기 25:19–28:9", "haftarah": "말라기 1:1–2:7", "haftarahNote": "", "maftir": "창세기 28:7–9", "aliyot": ["창세기 25:19–26:5", "창세기 26:6–12", "창세기 26:13–22", "창세기 26:23–29", "창세기 26:30–27:27", "창세기 27:28–28:4", "창세기 28:5–9"]}, {"date": "2026-11-21", "hdate": "키슬레브 11일 5787", "name": "바예체", "en": "Vayetzei", "he": "ויצא", "meaning": "그가 떠나갔다", "book": "창세기", "summary": "야곱의 벧엘 꿈, 하란에서의 20년과 라헬·레아, 열두 아들의 탄생입니다.", "torah": "창세기 28:10–32:3", "haftarah": "호세아 12:13–14:10", "haftarahNote": "", "maftir": "창세기 32:1–3", "aliyot": ["창세기 28:10–22", "창세기 29:1–17", "창세기 29:18–30:13", "창세기 30:14–27", "창세기 30:28–31:16", "창세기 31:17–42", "창세기 31:43–32:3"]}, {"date": "2026-11-28", "hdate": "키슬레브 18일 5787", "name": "바예슐라흐", "en": "Vayishlach", "he": "וישלח", "meaning": "그가 보내었다", "book": "창세기", "summary": "야곱의 얍복강 씨름과 이스라엘 이름, 에서와의 화해를 그립니다.", "torah": "창세기 32:4–36:43", "haftarah": "오바댜 1:1–21", "haftarahNote": "", "maftir": "창세기 36:40–43", "aliyot": ["창세기 32:4–13", "창세기 32:14–30", "창세기 32:31–33:5", "창세기 33:6–20", "창세기 34:1–35:11", "창세기 35:12–36:19", "창세기 36:20–43"]}, {"date": "2026-12-05", "hdate": "키슬레브 25일 5787", "name": "바예셰브", "en": "Vayeshev", "he": "וישב", "meaning": "그가 거주했다", "book": "창세기", "summary": "요셉의 꿈과 형들의 시기, 애굽으로 팔려 간 요셉과 감옥에서의 날들입니다.", "torah": "창세기 37:1–40:23 · 민수기 7:1–17", "haftarah": "스가랴 2:14–4:7", "haftarahNote": "Chanukah Day 1 (on Shabbat)", "maftir": "민수기 7:1–17", "aliyot": ["창세기 37:1–11", "창세기 37:12–22", "창세기 37:23–36", "창세기 38:1–30", "창세기 39:1–6", "창세기 39:7–23", "창세기 40:1–23"]}, {"date": "2026-12-12", "hdate": "테벳 2일 5787", "name": "미케츠", "en": "Miketz", "he": "מקץ", "meaning": "끝에", "book": "창세기", "summary": "바로의 꿈을 해석하고 애굽 총리가 된 요셉과 형들과의 재회입니다.", "torah": "창세기 41:1–44:17 · 민수기 7:54–8:4", "haftarah": "열왕기상 7:40–50", "haftarahNote": "Chanukah Day 8 (on Shabbat)", "maftir": "민수기 7:54–8:4", "aliyot": ["창세기 41:1–14", "창세기 41:15–38", "창세기 41:39–52", "창세기 41:53–42:18", "창세기 42:19–43:15", "창세기 43:16–29", "창세기 43:30–44:17"]}, {"date": "2026-12-19", "hdate": "테벳 9일 5787", "name": "바이가쉬", "en": "Vayigash", "he": "ויגש", "meaning": "그가 가까이 다가갔다", "book": "창세기", "summary": "유다의 간청, 요셉이 정체를 밝히고 야곱 가족을 애굽으로 부르는 장면입니다.", "torah": "창세기 44:18–47:27", "haftarah": "에스겔 37:15–28", "haftarahNote": "", "maftir": "창세기 47:25–27", "aliyot": ["창세기 44:18–30", "창세기 44:31–45:7", "창세기 45:8–18", "창세기 45:19–27", "창세기 45:28–46:27", "창세기 46:28–47:10", "창세기 47:11–27"]}, {"date": "2026-12-26", "hdate": "테벳 16일 5787", "name": "바예히", "en": "Vayechi", "he": "ויחי", "meaning": "그가 살았다", "book": "창세기", "summary": "창세기의 마지막 포션. 야곱이 열두 아들과 에브라임·므낫세를 축복하고 생을 마칩니다.", "torah": "창세기 47:28–50:26", "haftarah": "열왕기상 2:1–12", "haftarahNote": "", "maftir": "창세기 50:23–26", "aliyot": ["창세기 47:28–48:9", "창세기 48:10–16", "창세기 48:17–22", "창세기 49:1–18", "창세기 49:19–26", "창세기 49:27–50:20", "창세기 50:21–26"]}, {"date": "2027-01-02", "hdate": "테벳 23일 5787", "name": "쉐모트", "en": "Shemot", "he": "שמות", "meaning": "이름들", "book": "출애굽기", "summary": "출애굽기의 시작. 이스라엘의 종살이, 모세의 탄생과 떨기나무 소명을 다룹니다.", "torah": "출애굽기 1:1–6:1", "haftarah": "이사야 27:6–28:13, 29:22–23", "haftarahNote": "", "maftir": "출애굽기 5:22–6:1", "aliyot": ["출애굽기 1:1–17", "출애굽기 1:18–2:10", "출애굽기 2:11–25", "출애굽기 3:1–15", "출애굽기 3:16–4:17", "출애굽기 4:18–31", "출애굽기 5:1–6:1"]}, {"date": "2027-01-09", "hdate": "슈바트 1일 5787", "name": "바에라", "en": "Vaera", "he": "וארא", "meaning": "내가 나타났다", "book": "출애굽기", "summary": "하나님의 이름과 구원 약속, 애굽에 내린 처음 일곱 재앙의 이야기입니다.", "torah": "출애굽기 6:2–9:35 · 민수기 28:9–15", "haftarah": "이사야 66:1–24", "haftarahNote": "Shabbat Rosh Chodesh", "maftir": "민수기 28:9–15", "aliyot": ["출애굽기 6:2–13", "출애굽기 6:14–28", "출애굽기 6:29–7:7", "출애굽기 7:8–8:6", "출애굽기 8:7–18", "출애굽기 8:19–9:16", "출애굽기 9:17–35"]}, {"date": "2027-01-16", "hdate": "슈바트 8일 5787", "name": "보", "en": "Bo", "he": "בא", "meaning": "가라 / 들어가라", "book": "출애굽기", "summary": "마지막 세 재앙과 유월절 제정, 그리고 이스라엘의 출애굽을 기록합니다.", "torah": "출애굽기 10:1–13:16", "haftarah": "예레미야 46:13–28", "haftarahNote": "", "maftir": "출애굽기 13:14–16", "aliyot": ["출애굽기 10:1–11", "출애굽기 10:12–23", "출애굽기 10:24–11:3", "출애굽기 11:4–12:20", "출애굽기 12:21–28", "출애굽기 12:29–51", "출애굽기 13:1–16"]}, {"date": "2027-01-23", "hdate": "슈바트 15일 5787", "name": "베샬라흐", "en": "Beshalach", "he": "בשלח", "meaning": "그가 보내실 때", "book": "출애굽기", "summary": "홍해 도하와 바다의 노래, 만나와 메추라기, 아말렉과의 전투입니다.", "torah": "출애굽기 13:17–17:16", "haftarah": "사사기 4:4–5:31", "haftarahNote": "", "maftir": "출애굽기 17:14–16", "aliyot": ["출애굽기 13:17–14:8", "출애굽기 14:9–14", "출애굽기 14:15–25", "출애굽기 14:26–15:26", "출애굽기 15:27–16:10", "출애굽기 16:11–36", "출애굽기 17:1–16"]}, {"date": "2027-01-30", "hdate": "슈바트 22일 5787", "name": "이트로", "en": "Yitro", "he": "יתרו", "meaning": "이드로", "book": "출애굽기", "summary": "이드로의 방문과 지혜, 시내산 강림과 십계명 선포를 다룹니다.", "torah": "출애굽기 18:1–20:23", "haftarah": "이사야 6:1–7:6, 9:5–6", "haftarahNote": "", "maftir": "출애굽기 20:19–23", "aliyot": ["출애굽기 18:1–12", "출애굽기 18:13–23", "출애굽기 18:24–27", "출애굽기 19:1–6", "출애굽기 19:7–19", "출애굽기 19:20–20:14", "출애굽기 20:15–23"]}, {"date": "2027-02-06", "hdate": "슈바트 29일 5787", "name": "미쉬파팀", "en": "Mishpatim", "he": "משפטים", "meaning": "법규들", "book": "출애굽기", "summary": "사회적 정의와 배상, 안식년·절기에 관한 언약의 법규와 피의 언약입니다.", "torah": "출애굽기 21:1–24:18", "haftarah": "사무엘상 20:18–42", "haftarahNote": "Shabbat Machar Chodesh", "maftir": "출애굽기 24:15–18", "aliyot": ["출애굽기 21:1–19", "출애굽기 21:20–22:3", "출애굽기 22:4–26", "출애굽기 22:27–23:5", "출애굽기 23:6–19", "출애굽기 23:20–25", "출애굽기 23:26–24:18"]}, {"date": "2027-02-13", "hdate": "아달 I 6일 5787", "name": "테루마", "en": "Terumah", "he": "תרומה", "meaning": "예물들", "book": "출애굽기", "summary": "하나님이 거하실 성막과 언약궤, 진설병 상, 등잔대(메노라) 제작 명령입니다.", "torah": "출애굽기 25:1–27:19", "haftarah": "열왕기상 5:26–6:13", "haftarahNote": "", "maftir": "출애굽기 27:17–19", "aliyot": ["출애굽기 25:1–16", "출애굽기 25:17–40", "출애굽기 26:1–14", "출애굽기 26:15–30", "출애굽기 26:31–37", "출애굽기 27:1–8", "출애굽기 27:9–19"]}, {"date": "2027-02-20", "hdate": "아달 I 13일 5787", "name": "테차베", "en": "Tetzaveh", "he": "תצוה", "meaning": "명령하라", "book": "출애굽기", "summary": "등잔대의 불, 제사장의 예복(에봇·흉패), 제사장 위임식 규례를 다룹니다.", "torah": "출애굽기 27:20–30:10", "haftarah": "에스겔 43:10–27", "haftarahNote": "", "maftir": "출애굽기 30:8–10", "aliyot": ["출애굽기 27:20–28:12", "출애굽기 28:13–30", "출애굽기 28:31–43", "출애굽기 29:1–18", "출애굽기 29:19–37", "출애굽기 29:38–46", "출애굽기 30:1–10"]}, {"date": "2027-02-27", "hdate": "아달 I 20일 5787", "name": "키 티사", "en": "Ki Tisa", "he": "כי תשא", "meaning": "네가 셀 때에", "book": "출애굽기", "summary": "속전 반 세겔, 금송아지 사건, 모세의 중보와 새 돌판을 기록합니다.", "torah": "출애굽기 30:11–34:35", "haftarah": "열왕기상 18:1–39", "haftarahNote": "", "maftir": "출애굽기 34:33–35", "aliyot": ["출애굽기 30:11–31:17", "출애굽기 31:18–33:11", "출애굽기 33:12–16", "출애굽기 33:17–23", "출애굽기 34:1–9", "출애굽기 34:10–26", "출애굽기 34:27–35"]}, {"date": "2027-03-06", "hdate": "아달 I 27일 5787", "name": "바야크헬", "en": "Vayakhel", "he": "ויקהל", "meaning": "그가 모았다", "book": "출애굽기", "summary": "안식일 규례와 백성들의 자원하는 예물, 성막과 기구 제작의 실행입니다.", "torah": "출애굽기 35:1–38:20, 30:11–16", "haftarah": "열왕기하 12:1–17", "haftarahNote": "Shabbat Shekalim", "maftir": "출애굽기 30:11–16", "aliyot": ["출애굽기 35:1–20", "출애굽기 35:21–29", "출애굽기 35:30–36:7", "출애굽기 36:8–19", "출애굽기 36:20–37:16", "출애굽기 37:17–29", "출애굽기 38:1–20"]}, {"date": "2027-03-13", "hdate": "아달 II 4일 5787", "name": "페쿠데이", "en": "Pekudei", "he": "פקודי", "meaning": "결산 목록", "book": "출애굽기", "summary": "성막 물자 결산과 봉헌, 여호와의 영광이 성막에 충만히 임하는 장면입니다.", "torah": "출애굽기 38:21–40:38", "haftarah": "열왕기상 7:51–8:21", "haftarahNote": "", "maftir": "출애굽기 40:34–38", "aliyot": ["출애굽기 38:21–39:1", "출애굽기 39:2–21", "출애굽기 39:22–32", "출애굽기 39:33–43", "출애굽기 40:1–16", "출애굽기 40:17–27", "출애굽기 40:28–38"]}, {"date": "2027-03-20", "hdate": "아달 II 11일 5787", "name": "바이크라", "en": "Vayikra", "he": "ויקרא", "meaning": "그가 부르셨다", "book": "레위기", "summary": "레위기의 시작. 번제·소제·화목제·속죄제·속건제 등 다섯 제사 규례입니다.", "torah": "레위기 1:1–5:26 · 신명기 25:17–19", "haftarah": "사무엘상 15:2–34", "haftarahNote": "Shabbat Zachor", "maftir": "신명기 25:17–19", "aliyot": ["레위기 1:1–13", "레위기 1:14–2:6", "레위기 2:7–16", "레위기 3:1–17", "레위기 4:1–26", "레위기 4:27–5:10", "레위기 5:11–26"]}, {"date": "2027-03-27", "hdate": "아달 II 18일 5787", "name": "차브", "en": "Tzav", "he": "צו", "meaning": "명령하라", "book": "레위기", "summary": "제사장의 제사 집행 규례와 아론과 그의 아들들의 위임식을 다룹니다.", "torah": "레위기 6:1–8:36 · 민수기 19:1–22", "haftarah": "에스겔 36:16–38", "haftarahNote": "Shabbat Parah", "maftir": "민수기 19:1–22", "aliyot": ["레위기 6:1–11", "레위기 6:12–7:10", "레위기 7:11–38", "레위기 8:1–13", "레위기 8:14–21", "레위기 8:22–29", "레위기 8:30–36"]}, {"date": "2027-04-03", "hdate": "아달 II 25일 5787", "name": "쉐미니", "en": "Shmini", "he": "שמיני", "meaning": "여덟째 날", "book": "레위기", "summary": "제사장 봉헌 8일째의 영광, 나답과 아비후 사건, 정결한 음식 규례입니다.", "torah": "레위기 9:1–11:47 · 출애굽기 12:1–20", "haftarah": "에스겔 45:16–46:18", "haftarahNote": "Shabbat HaChodesh", "maftir": "출애굽기 12:1–20", "aliyot": ["레위기 9:1–16", "레위기 9:17–23", "레위기 9:24–10:11", "레위기 10:12–15", "레위기 10:16–20", "레위기 11:1–32", "레위기 11:33–47"]}, {"date": "2027-04-10", "hdate": "니산 3일 5787", "name": "타즈리아", "en": "Tazria", "he": "תזריע", "meaning": "잉태하면", "book": "레위기", "summary": "출산 후 정결 규례와 나병(차라아트) 진단에 관한 말씀입니다.", "torah": "레위기 12:1–13:59", "haftarah": "열왕기하 4:42–5:19", "haftarahNote": "", "maftir": "레위기 13:57–59", "aliyot": ["레위기 12:1–13:5", "레위기 13:6–17", "레위기 13:18–23", "레위기 13:24–28", "레위기 13:29–39", "레위기 13:40–54", "레위기 13:55–59"]}, {"date": "2027-04-17", "hdate": "니산 10일 5787", "name": "메초라", "en": "Metzora", "he": "מצרע", "meaning": "나병 환자", "book": "레위기", "summary": "차라아트에서 회복된 자의 정결 의식과 몸의 유출에 관한 규례입니다.", "torah": "레위기 14:1–15:33", "haftarah": "말라기 3:4–24", "haftarahNote": "Shabbat HaGadol", "maftir": "레위기 15:31–33", "aliyot": ["레위기 14:1–12", "레위기 14:13–20", "레위기 14:21–32", "레위기 14:33–53", "레위기 14:54–15:15", "레위기 15:16–28", "레위기 15:29–33"]}, {"date": "2027-05-01", "hdate": "니산 24일 5787", "name": "아하레이 모트", "en": "Achrei Mot", "he": "אחרי מות", "meaning": "죽은 후에", "book": "레위기", "summary": "대속죄일(욤 키푸르)의 속죄 의식과 피·성윤리에 관한 거룩의 규례입니다.", "torah": "레위기 16:1–18:30", "haftarah": "아모스 9:7–15", "haftarahNote": "", "maftir": "레위기 18:28–30", "aliyot": ["레위기 16:1–17", "레위기 16:18–24", "레위기 16:25–34", "레위기 17:1–7", "레위기 17:8–18:5", "레위기 18:6–21", "레위기 18:22–30"]}, {"date": "2027-05-08", "hdate": "이야르 1일 5787", "name": "케도쉼", "en": "Kedoshim", "he": "קדשים", "meaning": "거룩하라", "book": "레위기", "summary": "하나님의 거룩함을 닮아가는 삶, 이웃 사랑 계명과 윤리적 율법입니다.", "torah": "레위기 19:1–20:27 · 민수기 28:9–15", "haftarah": "이사야 66:1–24", "haftarahNote": "Shabbat Rosh Chodesh", "maftir": "민수기 28:9–15", "aliyot": ["레위기 19:1–14", "레위기 19:15–22", "레위기 19:23–32", "레위기 19:33–37", "레위기 20:1–7", "레위기 20:8–22", "레위기 20:23–27"]}, {"date": "2027-05-15", "hdate": "이야르 8일 5787", "name": "에모르", "en": "Emor", "he": "אמור", "meaning": "말하라", "book": "레위기", "summary": "제사장의 성결, 하나님의 절기(모에딤, 레위기 23장), 등불과 떡 규례입니다.", "torah": "레위기 21:1–24:23", "haftarah": "에스겔 44:15–31", "haftarahNote": "", "maftir": "레위기 24:21–23", "aliyot": ["레위기 21:1–15", "레위기 21:16–22:16", "레위기 22:17–33", "레위기 23:1–22", "레위기 23:23–32", "레위기 23:33–44", "레위기 24:1–23"]}, {"date": "2027-05-22", "hdate": "이야르 15일 5787", "name": "베하르", "en": "Behar", "he": "בהר", "meaning": "산 위에서", "book": "레위기", "summary": "안식년과 희년(요벨), 땅의 소유권과 형제를 향한 자비의 규례입니다.", "torah": "레위기 25:1–26:2", "haftarah": "예레미야 32:6–27", "haftarahNote": "", "maftir": "레위기 25:55–26:2", "aliyot": ["레위기 25:1–13", "레위기 25:14–18", "레위기 25:19–24", "레위기 25:25–28", "레위기 25:29–38", "레위기 25:39–46", "레위기 25:47–26:2"]}, {"date": "2027-05-29", "hdate": "이야르 22일 5787", "name": "베후코타이", "en": "Bechukotai", "he": "בחקתי", "meaning": "내 규례 가운데", "book": "레위기", "summary": "순종의 복과 불순종의 경고, 서원과 십일조에 관한 레위기의 마무리입니다.", "torah": "레위기 26:3–27:34", "haftarah": "예레미야 16:19–17:14", "haftarahNote": "", "maftir": "레위기 27:32–34", "aliyot": ["레위기 26:3–5", "레위기 26:6–9", "레위기 26:10–46", "레위기 27:1–15", "레위기 27:16–21", "레위기 27:22–28", "레위기 27:29–34"]}, {"date": "2027-06-05", "hdate": "이야르 29일 5787", "name": "바미드바르", "en": "Bamidbar", "he": "במדבר", "meaning": "광야에서", "book": "민수기", "summary": "민수기의 시작. 인구조사와 지파별 진 배치, 레위인의 직무를 다룹니다.", "torah": "민수기 1:1–4:20", "haftarah": "사무엘상 20:18–42", "haftarahNote": "Shabbat Machar Chodesh", "maftir": "민수기 4:17–20", "aliyot": ["민수기 1:1–19", "민수기 1:20–54", "민수기 2:1–34", "민수기 3:1–13", "민수기 3:14–39", "민수기 3:40–51", "민수기 4:1–20"]}, {"date": "2027-06-19", "hdate": "시반 14일 5787", "name": "나소", "en": "Nasso", "he": "נשא", "meaning": "계수하라", "book": "민수기", "summary": "레위인 계수, 나실인 서원, 아론의 제사장 축복, 지파별 봉헌 예물입니다.", "torah": "민수기 4:21–7:89", "haftarah": "사사기 13:2–25", "haftarahNote": "", "maftir": "민수기 7:87–89", "aliyot": ["민수기 4:21–37", "민수기 4:38–49", "민수기 5:1–10", "민수기 5:11–6:27", "민수기 7:1–41", "민수기 7:42–71", "민수기 7:72–89"]}, {"date": "2027-06-26", "hdate": "시반 21일 5787", "name": "베하알로트카", "en": "Beha’alotcha", "he": "בהעלתך", "meaning": "등불을 켤 때", "book": "민수기", "summary": "메노라 점등, 은 나팔, 시내산 출발과 백성의 불평, 미리암의 비방입니다.", "torah": "민수기 8:1–12:16", "haftarah": "스가랴 2:14–4:7", "haftarahNote": "", "maftir": "민수기 12:14–16", "aliyot": ["민수기 8:1–14", "민수기 8:15–26", "민수기 9:1–14", "민수기 9:15–10:10", "민수기 10:11–34", "민수기 10:35–11:29", "민수기 11:30–12:16"]}, {"date": "2027-07-03", "hdate": "시반 28일 5787", "name": "쉘라흐 레카", "en": "Sh’lach", "he": "שלח־לך", "meaning": "보내어라", "book": "민수기", "summary": "가나안 정탐꾼 파송과 불신앙, 술(치치트)을 달라는 명령을 기록합니다.", "torah": "민수기 13:1–15:41", "haftarah": "여호수아 2:1–24", "haftarahNote": "", "maftir": "민수기 15:37–41", "aliyot": ["민수기 13:1–20", "민수기 13:21–14:7", "민수기 14:8–25", "민수기 14:26–15:7", "민수기 15:8–16", "민수기 15:17–26", "민수기 15:27–41"]}, {"date": "2027-07-10", "hdate": "타무즈 5일 5787", "name": "코라흐", "en": "Korach", "he": "קורח", "meaning": "고라", "book": "민수기", "summary": "고라 일당의 반역과 아론의 싹 난 지팡이, 제사장·레위인의 몫입니다.", "torah": "민수기 16:1–18:32", "haftarah": "사무엘상 11:14–12:22", "haftarahNote": "", "maftir": "민수기 18:30–32", "aliyot": ["민수기 16:1–13", "민수기 16:14–19", "민수기 16:20–17:8", "민수기 17:9–15", "민수기 17:16–24", "민수기 17:25–18:20", "민수기 18:21–32"]}, {"date": "2027-07-17", "hdate": "타무즈 12일 5787", "name": "후카트 · 발락", "en": "Chukat-Balak", "he": "חוקת־בלק", "meaning": "율례 · 발락 (합본)", "book": "민수기", "summary": "붉은 암송아지, 미리암·아론의 죽음, 놋뱀(후카트)과 발람의 축복 예언(발락)입니다.", "torah": "민수기 19:1–25:9", "haftarah": "미가 5:6–6:8", "haftarahNote": "", "maftir": "민수기 25:7–9", "aliyot": ["민수기 19:1–20:6", "민수기 20:7–21", "민수기 20:22–21:20", "민수기 21:21–22:12", "민수기 22:13–38", "민수기 22:39–23:26", "민수기 23:27–25:9"]}, {"date": "2027-07-24", "hdate": "타무즈 19일 5787", "name": "피느하스", "en": "Pinchas", "he": "פינחס", "meaning": "비느하스", "book": "민수기", "summary": "비느하스의 열심, 두 번째 인구조사, 슬로브핫의 딸들, 여호수아 임명과 절기 제사입니다.", "torah": "민수기 25:10–30:1", "haftarah": "예레미야 1:1–2:3", "haftarahNote": "Pinchas occurring after 17 Tammuz", "maftir": "민수기 29:35–30:1", "aliyot": ["민수기 25:10–26:4", "민수기 26:5–51", "민수기 26:52–27:5", "민수기 27:6–23", "민수기 28:1–15", "민수기 28:16–29:11", "민수기 29:12–30:1"]}, {"date": "2027-07-31", "hdate": "타무즈 26일 5787", "name": "마토트 · 마세이", "en": "Matot-Masei", "he": "מטות־מסעי", "meaning": "지파들 · 여정들 (합본)", "book": "민수기", "summary": "서원과 미디안 전쟁(마토트), 출애굽 42개 여정과 도피성 규례(마세이)입니다.", "torah": "민수기 30:2–36:13", "haftarah": "예레미야 2:4–28, 3:4", "haftarahNote": "", "maftir": "민수기 36:11–13", "aliyot": ["민수기 30:2–31:12", "민수기 31:13–54", "민수기 32:1–19", "민수기 32:20–33:49", "민수기 33:50–34:15", "민수기 34:16–35:8", "민수기 35:9–36:13"]}, {"date": "2027-08-07", "hdate": "아브 4일 5787", "name": "데바림", "en": "Devarim", "he": "דברים", "meaning": "말씀들", "book": "신명기", "summary": "신명기의 시작. 모세가 광야 여정을 회고하며 요단 동편에서 전하는 첫 설교입니다.", "torah": "신명기 1:1–3:22", "haftarah": "이사야 1:1–27", "haftarahNote": "", "maftir": "신명기 3:20–22", "aliyot": ["신명기 1:1–10", "신명기 1:11–21", "신명기 1:22–38", "신명기 1:39–2:1", "신명기 2:2–30", "신명기 2:31–3:14", "신명기 3:15–22"]}, {"date": "2027-08-14", "hdate": "아브 11일 5787", "name": "바에트하난", "en": "Vaetchanan", "he": "ואתחנן", "meaning": "내가 간구했다", "book": "신명기", "summary": "십계명의 재선포와 쉐마(신명기 6:4–9), 다음 세대에 전할 말씀입니다.", "torah": "신명기 3:23–7:11", "haftarah": "이사야 40:1–26", "haftarahNote": "", "maftir": "신명기 7:9–11", "aliyot": ["신명기 3:23–4:4", "신명기 4:5–40", "신명기 4:41–49", "신명기 5:1–18", "신명기 5:19–6:3", "신명기 6:4–25", "신명기 7:1–11"]}, {"date": "2027-08-21", "hdate": "아브 18일 5787", "name": "에케브", "en": "Eikev", "he": "עקב", "meaning": "결과적으로", "book": "신명기", "summary": "말씀을 듣고 지키는 삶의 복, 광야의 훈련, 돌판을 다시 주신 은혜입니다.", "torah": "신명기 7:12–11:25", "haftarah": "이사야 49:14–51:3", "haftarahNote": "", "maftir": "신명기 11:22–25", "aliyot": ["신명기 7:12–8:10", "신명기 8:11–9:3", "신명기 9:4–29", "신명기 10:1–11", "신명기 10:12–11:9", "신명기 11:10–21", "신명기 11:22–25"]}, {"date": "2027-08-28", "hdate": "아브 25일 5787", "name": "레에", "en": "Re’eh", "he": "ראה", "meaning": "보라", "book": "신명기", "summary": "축복과 저주의 선택, 하나님이 택하신 예배의 처소와 세 절기 규례입니다.", "torah": "신명기 11:26–16:17", "haftarah": "이사야 54:11–55:5", "haftarahNote": "", "maftir": "신명기 16:13–17", "aliyot": ["신명기 11:26–12:10", "신명기 12:11–28", "신명기 12:29–13:19", "신명기 14:1–21", "신명기 14:22–29", "신명기 15:1–18", "신명기 15:19–16:17"]}, {"date": "2027-09-04", "hdate": "엘룰 2일 5787", "name": "쇼프팀", "en": "Shoftim", "he": "שופטים", "meaning": "재판장들", "book": "신명기", "summary": "공의로운 재판, 왕·제사장·선지자 규례, 도피성과 전쟁의 법규입니다.", "torah": "신명기 16:18–21:9", "haftarah": "이사야 51:12–52:12", "haftarahNote": "", "maftir": "신명기 21:7–9", "aliyot": ["신명기 16:18–17:13", "신명기 17:14–20", "신명기 18:1–5", "신명기 18:6–13", "신명기 18:14–19:13", "신명기 19:14–20:9", "신명기 20:10–21:9"]}, {"date": "2027-09-11", "hdate": "엘룰 9일 5787", "name": "키 테체", "en": "Ki Teitzei", "he": "כי־תצא", "meaning": "네가 나갈 때", "book": "신명기", "summary": "가정과 이웃, 약자와 생명을 지키는 다양한 일상의 윤리 계명입니다.", "torah": "신명기 21:10–25:19", "haftarah": "이사야 54:1–10", "haftarahNote": "", "maftir": "신명기 25:17–19", "aliyot": ["신명기 21:10–21", "신명기 21:22–22:7", "신명기 22:8–23:7", "신명기 23:8–24", "신명기 23:25–24:4", "신명기 24:5–13", "신명기 24:14–25:19"]}, {"date": "2027-09-18", "hdate": "엘룰 16일 5787", "name": "키 타보", "en": "Ki Tavo", "he": "כי־תבוא", "meaning": "네가 들어갈 때", "book": "신명기", "summary": "첫 열매 봉헌과 고백, 에발산·그리심산의 축복과 저주, 언약의 갱신입니다.", "torah": "신명기 26:1–29:8", "haftarah": "이사야 60:1–22", "haftarahNote": "", "maftir": "신명기 29:6–8", "aliyot": ["신명기 26:1–11", "신명기 26:12–15", "신명기 26:16–19", "신명기 27:1–10", "신명기 27:11–28:6", "신명기 28:7–69", "신명기 29:1–8"]}, {"date": "2027-09-25", "hdate": "엘룰 23일 5787", "name": "니차빔 · 바옐레크", "en": "Nitzavim-Vayeilech", "he": "נצבים־וילך", "meaning": "서 있는 자들 · 그가 가다 (합본)", "book": "신명기", "summary": "생명과 복을 선택하라(니차빔), 모세의 당부와 토라 기록 명령(바옐레크)입니다.", "torah": "신명기 29:9–31:30", "haftarah": "이사야 61:10–63:9", "haftarahNote": "", "maftir": "신명기 31:28–30", "aliyot": ["신명기 29:9–28", "신명기 30:1–6", "신명기 30:7–14", "신명기 30:15–31:6", "신명기 31:7–13", "신명기 31:14–19", "신명기 31:20–30"]}], "feasts": [{"name": "나팔절 (로쉬 하샤나)", "he": "ראש השנה", "date": "2026-09-12", "end": "2026-09-13", "hdate": "티슈레이 1–2일 5787", "ref": "레위기 23:23–25 · 민수기 29:1–6", "desc": "나팔 소리로 새해를 맞이하며 하나님의 주권과 심판을 기억하는 절기"}, {"name": "대속죄일 (욤 키푸르)", "he": "יום כיפור", "date": "2026-09-21", "end": "2026-09-21", "hdate": "티슈레이 10일 5787", "ref": "레위기 23:26–32 · 레위기 16장", "desc": "금식과 회개로 죄를 속하고 하나님 앞에 정결케 되는 가장 거룩한 날"}, {"name": "초막절 (수코트)", "he": "סוכות", "date": "2026-09-26", "end": "2026-10-02", "hdate": "티슈레이 15–21일 5787", "ref": "레위기 23:33–43", "desc": "광야에서 초막에 거하게 하신 보호하심을 기억하며 기뻐하는 절기"}, {"name": "여덟째 날 총회 (쉐미니 아체렛)", "he": "שמיני עצרת", "date": "2026-10-03", "end": "2026-10-04", "hdate": "티슈레이 22–23일 5787", "ref": "레위기 23:36 · 신명기 14:22–16:17", "desc": "초막절을 마무리하며 심하트 토라(말씀의 기쁨)로 새 토라 주기를 시작"}, {"name": "수전절 (하누카)", "he": "חנוכה", "date": "2026-12-04", "end": "2026-12-12", "hdate": "키슬레브 25일–테벳 2일 5787", "ref": "요한복음 10:22–23", "desc": "8일간 하누키아에 등불을 밝히며 성전 재봉헌과 빛을 기념"}, {"name": "부림절 (푸림)", "he": "פורים", "date": "2027-03-23", "end": "2027-03-23", "hdate": "아달 II 14일 5787", "ref": "에스더 9:20–28", "desc": "에스더를 통해 이스라엘을 구원하신 하나님의 섭리를 기뻐함"}, {"name": "유월절 · 무교절 (페사흐)", "he": "פסח", "date": "2027-04-22", "end": "2027-04-29", "hdate": "니산 15–22일 5787", "ref": "레위기 23:4–8 · 출애굽기 12장", "desc": "애굽에서 구원하신 어린양의 은혜를 기억하며 누룩 없는 떡을 먹는 절기"}, {"name": "칠칠절 · 오순절 (샤부오트)", "he": "שבועות", "date": "2027-06-11", "end": "2027-06-12", "hdate": "시반 6–7일 5787", "ref": "레위기 23:15–22 · 사도행전 2장", "desc": "초실절부터 50일을 센 뒤 시내산 토라 수여와 첫 열매를 기념"}, {"name": "아브월 9일 (티샤 베아브)", "he": "תשעה באב", "date": "2027-08-12", "end": "2027-08-12", "hdate": "아브 9일 5787", "ref": "예레미야 애가", "desc": "제1·2성전의 파괴와 민족의 아픔을 애통하며 회복을 소망하는 날"}, {"name": "나팔절 (5788 새해 전야)", "he": "ערב ראש השנה", "date": "2027-10-01", "end": "2027-10-01", "hdate": "엘룰 29일 5787", "ref": "민수기 29:1–6", "desc": "5788년 새해 나팔절을 맞이하는 전야"}]};
+const WEEK_KO = ['일', '월', '화', '수', '목', '금', '토'];
+const DAY_LABELS = ['일 · 1알리야', '월 · 2알리야', '화 · 3알리야', '수 · 4알리야', '목 · 5알리야', '금 · 6알리야', '토 · 7알리야'];
+const HMON_MAP = {
+  Tishri: '티슈레이', Tishrei: '티슈레이', Heshvan: '헤쉬반', Cheshvan: '헤쉬반',
+  Kislev: '키슬레브', Tevet: '테벳', Shevat: '슈바트', Adar: '아달',
+  'Adar I': '아달 I', 'Adar II': '아달 II', Nisan: '니산', Iyar: '이야르',
+  Iyyar: '이야르', Sivan: '시반', Tamuz: '타무즈', Av: '아브', Elul: '엘룰'
+};
+
+// 토라포션 강의 영상 카드(#lectureList [data-parasha])와 도서 링크는 정적 HTML에 있다.
+// 미니앱은 파일에 정적으로 적힌 링크 태그만 열 수 있어서, renderDay()는 카드의 hidden만 토글한다.
+
+const feastDateSet = new Set();
+DATA.feasts.forEach(f => {
+  const s = new Date(f.date + 'T00:00:00');
+  const e = new Date(f.end + 'T00:00:00');
+  for (let d = new Date(s); d <= e; d.setDate(d.getDate() + 1)) {
+    feastDateSet.add(toYMD(d));
+  }
+});
+
+function toYMD(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+function fromYMD(ymd) {
+  const [y, m, d] = ymd.split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+function addDays(ymd, delta) {
+  const d = fromYMD(ymd);
+  d.setDate(d.getDate() + delta);
+  return toYMD(d);
+}
+function getHebrewParts(d) {
+  try {
+    const fmt = new Intl.DateTimeFormat('en-u-ca-hebrew', { year: 'numeric', month: 'long', day: 'numeric' });
+    const parts = fmt.formatToParts(d);
+    const day = parts.find(p => p.type === 'day')?.value || '';
+    const mon = parts.find(p => p.type === 'month')?.value || '';
+    const yr = parts.find(p => p.type === 'year')?.value || '';
+    return { day, monKo: HMON_MAP[mon] || mon, yr };
+  } catch (e) {
+    return { day: '', monKo: '', yr: '' };
+  }
+}
+function getHebrewLine(d) {
+  const p = getHebrewParts(d);
+  return p.day ? `${p.monKo} ${p.day}일, ${p.yr}` : '';
+}
+function findParashaForDate(ymd) {
+  const idx = DATA.parashot.findIndex(p => p.date >= ymd);
+  return DATA.parashot[idx >= 0 ? idx : DATA.parashot.length - 1];
+}
+function isRead(pdate, n) {
+  return localStorage.getItem(`read:${pdate}:${n}`) === '1';
+}
+function toggleRead(pdate, n) {
+  const k = `read:${pdate}:${n}`;
+  if (localStorage.getItem(k) === '1') localStorage.removeItem(k);
+  else localStorage.setItem(k, '1');
+}
+
+const todayYMD = toYMD(new Date());
+let selectedYMD = sessionStorage.getItem('selYMD') || todayYMD;
+let calYear = fromYMD(selectedYMD).getFullYear();
+let calMonth = fromYMD(selectedYMD).getMonth();
+let infoTab = 'week';
+
+function syncLectureLinks(parashaDate) {
+  const list = document.getElementById('lectureList');
+  if (!list) return;
+  let matched = 0;
+  list.querySelectorAll('[data-parasha]').forEach(el => {
+    if (el.dataset.parasha === 'fallback') return;
+    const on = el.dataset.parasha === parashaDate;
+    el.hidden = !on;
+    if (on) matched++;
+  });
+  const fb = list.querySelector('[data-parasha="fallback"]');
+  if (fb) fb.hidden = matched > 0;
+  const pl = document.getElementById('playlistLink');
+  if (pl) pl.hidden = matched === 0;
+}
+
+function syncBookLinks(bookName) {
+  const list = document.getElementById('bookList');
+  if (!list) return;
+  let key = 'gen';
+  let label = '바이블도슨트 도서 · 창세기부터 보기';
+  if (bookName === '창세기') { key = 'gen'; label = '바이블도슨트 도서 · 창세기'; }
+  else if (bookName === '출애굽기') { key = 'exo'; label = '바이블도슨트 도서 · 출애굽기'; }
+  else if (bookName === '레위기') { key = 'lev'; label = '바이블도슨트 도서 · 레위기'; }
+  list.querySelectorAll('[data-book]').forEach(el => {
+    el.hidden = el.dataset.book !== key;
+  });
+  const lbl = document.getElementById('bookLabel');
+  if (lbl) lbl.textContent = label;
+}
+
+function renderDay(animDir = 0) {
+  const stage = document.getElementById('stage');
+  const d = fromYMD(selectedYMD);
+  const dow = d.getDay();
+  const p = findParashaForDate(selectedYMD);
+  const total = p.aliyot.length || 7;
+  const aliyahIdx = Math.min(dow, total - 1);
+  const aliyahNum = aliyahIdx + 1;
+  const todayAliyah = p.aliyot[aliyahIdx] || p.torah;
+  const done = isRead(p.date, aliyahNum);
+  const noteKey = `note:${selectedYMD}`;
+  const noteVal = localStorage.getItem(noteKey) || '';
+
+  const isToday = selectedYMD === todayYMD;
+  document.getElementById('goTodayBtn').classList.toggle('hidden', isToday);
+
+  const solarLabel = `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 (${WEEK_KO[dow]})`;
+  const hebLabel = getHebrewLine(d);
+
+  const doPaint = () => {
+    syncLectureLinks(p.date);
+    syncBookLinks(p.book || (p.torah || '').split(' ')[0]);
+    stage.innerHTML = `
+      <div class="center-stack">
+        <!-- 1. 태양력 날짜 (크게) & 2. 유대력 글자 (작게) -->
+        <button class="date-btn" id="dateTapBtn" aria-label="전체 캘린더 열기">
+          <h1 class="solar-date">${solarLabel}</h1>
+          <div class="hebrew-date">${hebLabel}</div>
+        </button>
+
+        <!-- 3. 이번 주간 파라샤 제목 -->
+        <div class="parasha-name">${p.name}</div>
+        ${p.meaning ? `<div class="parasha-he-sub">${p.he} · ${p.meaning}</div>` : ''}
+
+        <!-- 4. 이번 주 토라포션 범위 -->
+        <div class="group-label">토라포션</div>
+        <div class="torah-range">${p.torah}</div>
+
+        <!-- 5. 오늘의 토라포션 본문 & 6. 이번 주 하프타라 -->
+        <div class="pair-grid">
+          <div class="pair-col">
+            <button class="pair-btn aliyah-card ${done ? 'done' : ''}" id="aliyahToggleBtn">
+              <div class="pair-label">${done ? '<span class="read-dot"></span>' : ''}오늘의 알리야 (${WEEK_KO[dow]})</div>
+              <div class="pair-val">${todayAliyah}</div>
+            </button>
+          </div>
+          <div class="pair-col">
+            <div class="pair-btn haftarah-card" style="cursor:default">
+              <div class="pair-label">하프타라</div>
+              <div class="pair-val">${p.haftarah}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="watermark-space">
+        <div class="watermark">מועדים</div>
+        <div class="swipe-hint">← 옆으로 넘겨 날짜 이동 →</div>
+      </div>
+
+      <!-- 7. 메모 -->
+      <div class="memo-wrap">
+        <div class="memo-header">
+          <span class="memo-label">메모</span>
+          <span class="memo-status" id="memoStatus">${noteVal ? '저장됨' : ''}</span>
+        </div>
+        <textarea class="memo-input" id="memoInput" placeholder="오늘 말씀 묵상이나 메모를 적어 보세요.">${noteVal.replace(/</g, '&lt;')}</textarea>
+      </div>
+
+    `;
+
+    document.getElementById('dateTapBtn').addEventListener('click', openCalendar);
+    document.getElementById('aliyahToggleBtn').addEventListener('click', () => {
+      toggleRead(p.date, aliyahNum);
+      renderDay(0);
+    });
+    const memo = document.getElementById('memoInput');
+    const status = document.getElementById('memoStatus');
+    let t;
+    memo.addEventListener('input', () => {
+      clearTimeout(t);
+      status.textContent = '저장 중…';
+      t = setTimeout(() => {
+        if (memo.value) localStorage.setItem(noteKey, memo.value);
+        else localStorage.removeItem(noteKey);
+        status.textContent = memo.value ? '저장됨' : '';
+      }, 250);
+    });
+  };
+
+  if (animDir === 0) {
+    doPaint();
+    return;
+  }
+  stage.style.opacity = '0';
+  stage.style.transform = `translateX(${animDir * -28}px)`;
+  setTimeout(() => {
+    doPaint();
+    stage.classList.add('drag');
+    stage.style.transform = `translateX(${animDir * 28}px)`;
+    stage.style.opacity = '0';
+    requestAnimationFrame(() => {
+      stage.classList.remove('drag');
+      stage.style.transform = 'translateX(0)';
+      stage.style.opacity = '1';
+    });
+  }, 110);
+}
+
+function goDate(ymd, animDir = 0) {
+  selectedYMD = ymd;
+  sessionStorage.setItem('selYMD', ymd);
+  const dt = fromYMD(ymd);
+  calYear = dt.getFullYear();
+  calMonth = dt.getMonth();
+  renderDay(animDir);
+}
+
+/* Swipe gesture */
+let startX = 0, startY = 0, dragging = false, lockAxis = null;
+const stageEl = document.getElementById('stage');
+
+stageEl.addEventListener('touchstart', e => {
+  if (e.target.closest('textarea, a, .links-wrap, .backdrop.open')) return;
+  const t = e.touches[0];
+  startX = t.clientX;
+  startY = t.clientY;
+  dragging = true;
+  lockAxis = null;
+  stageEl.classList.add('drag');
+}, { passive: true });
+
+stageEl.addEventListener('touchmove', e => {
+  if (!dragging) return;
+  const t = e.touches[0];
+  const dx = t.clientX - startX;
+  const dy = t.clientY - startY;
+  if (!lockAxis) {
+    if (Math.abs(dx) > 10 || Math.abs(dy) > 10) {
+      lockAxis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+    }
+  }
+  if (lockAxis === 'x') {
+    stageEl.style.transform = `translateX(${dx * 0.45}px)`;
+    stageEl.style.opacity = String(Math.max(0.45, 1 - Math.abs(dx) / 360));
+  }
+}, { passive: true });
+
+stageEl.addEventListener('touchend', e => {
+  if (!dragging) return;
+  dragging = false;
+  stageEl.classList.remove('drag');
+  const dx = e.changedTouches[0].clientX - startX;
+  if (lockAxis === 'x' && Math.abs(dx) > 55) {
+    const dir = dx < 0 ? 1 : -1;
+    goDate(addDays(selectedYMD, dir), dir);
+  } else {
+    stageEl.style.transform = 'translateX(0)';
+    stageEl.style.opacity = '1';
+  }
+  lockAxis = null;
+});
+
+document.getElementById('prevArrow').addEventListener('click', () => goDate(addDays(selectedYMD, -1), -1));
+document.getElementById('nextArrow').addEventListener('click', () => goDate(addDays(selectedYMD, 1), 1));
+document.getElementById('goTodayBtn').addEventListener('click', () => goDate(todayYMD, 0));
+
+/* Full Calendar Modal */
+const calModal = document.getElementById('calModal');
+function openCalendar() {
+  const dt = fromYMD(selectedYMD);
+  calYear = dt.getFullYear();
+  calMonth = dt.getMonth();
+  renderCalendar();
+  calModal.classList.add('open');
+}
+function closeCalendar() { calModal.classList.remove('open'); }
+function renderCalendar() {
+  document.getElementById('calMonthTitle').textContent = `${calYear}년 ${calMonth + 1}월`;
+  const grid = document.getElementById('calGrid');
+  const first = new Date(calYear, calMonth, 1);
+  const startDow = first.getDay();
+  const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+  const cells = [];
+
+  for (let i = 0; i < startDow; i++) {
+    const d = new Date(calYear, calMonth, 1 - (startDow - i));
+    cells.push({ d, dim: true });
+  }
+  for (let day = 1; day <= daysInMonth; day++) {
+    cells.push({ d: new Date(calYear, calMonth, day), dim: false });
+  }
+  while (cells.length % 7 !== 0) {
+    const nextDay = cells.length - startDow - daysInMonth + 1;
+    cells.push({ d: new Date(calYear, calMonth + 1, nextDay), dim: true });
+  }
+
+  grid.innerHTML = cells.map(({ d, dim }) => {
+    const ymd = toYMD(d);
+    const hp = getHebrewParts(d);
+    const cls = ['cal-cell'];
+    if (dim) cls.push('dim');
+    if (ymd === todayYMD) cls.push('today');
+    if (ymd === selectedYMD) cls.push('selected');
+    const dot = feastDateSet.has(ymd) ? '<span class="dot"></span>' : '';
+    return `<button class="${cls.join(' ')}" data-cdate="${ymd}">${dot}<span class="sd">${d.getDate()}</span><span class="hd">${hp.day}</span></button>`;
+  }).join('');
+
+  grid.querySelectorAll('[data-cdate]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      goDate(btn.dataset.cdate, 0);
+      closeCalendar();
+    });
+  });
+}
+
+document.getElementById('calOpenBtn').addEventListener('click', openCalendar);
+document.getElementById('calCloseBtn').addEventListener('click', closeCalendar);
+calModal.addEventListener('click', e => { if (e.target === calModal) closeCalendar(); });
+document.getElementById('calPrevMonth').addEventListener('click', () => {
+  calMonth--;
+  if (calMonth < 0) { calMonth = 11; calYear--; }
+  renderCalendar();
+});
+document.getElementById('calNextMonth').addEventListener('click', () => {
+  calMonth++;
+  if (calMonth > 11) { calMonth = 0; calYear++; }
+  renderCalendar();
+});
+document.getElementById('calJumpToday').addEventListener('click', () => {
+  goDate(todayYMD, 0);
+  closeCalendar();
+});
+
+/* Info Modal (주간 알리야 / 전체 50주 / 절기) */
+const infoModal = document.getElementById('infoModal');
+function renderInfo() {
+  document.querySelectorAll('[data-itab]').forEach(b => b.classList.toggle('active', b.dataset.itab === infoTab));
+  const body = document.getElementById('infoBody');
+  const p = findParashaForDate(selectedYMD);
+
+  if (infoTab === 'week') {
+    document.getElementById('infoTitle').textContent = `${p.name} · 주간 알리야`;
+    body.innerHTML = p.aliyot.map((ref, i) => {
+      const n = i + 1;
+      const done = isRead(p.date, n);
+      return `
+        <div class="info-row ${done ? 'done' : ''}" data-ia="${n}">
+          <div><div class="l">${DAY_LABELS[i]}</div><div class="s">${ref}</div></div>
+          <div class="r">${done ? '읽음 ✓' : '체크'}</div>
+        </div>`;
+    }).join('') + (p.summary ? `<p style="font-size:13px;color:var(--muted-strong);margin:14px 4px 0;line-height:1.55">${p.summary}</p>` : '');
+    body.querySelectorAll('[data-ia]').forEach(r => {
+      r.addEventListener('click', () => {
+        toggleRead(p.date, r.dataset.ia);
+        renderInfo();
+        renderDay(0);
+      });
+    });
+  } else if (infoTab === 'all') {
+    document.getElementById('infoTitle').textContent = '5787 전체 일정 (50주)';
+    body.innerHTML = DATA.parashot.map(x => `
+      <div class="info-row" data-jump="${x.date}">
+        <div><div class="l">${x.name} <span style="font-weight:400;color:var(--muted-strong);font-size:12px">${x.meaning}</span></div><div class="s">${x.torah}</div></div>
+        <div class="r">${x.date.slice(5).replace('-', '.')}</div>
+      </div>`).join('');
+    body.querySelectorAll('[data-jump]').forEach(r => {
+      r.addEventListener('click', () => {
+        goDate(r.dataset.jump, 0);
+        infoModal.classList.remove('open');
+      });
+    });
+  } else {
+    document.getElementById('infoTitle').textContent = '5787 절기 (모에딤)';
+    body.innerHTML = DATA.feasts.map(f => `
+      <div class="info-row" data-jump="${f.date}">
+        <div><div class="l">${f.name}</div><div class="s">${f.hdate} · ${f.ref}</div></div>
+        <div class="r">${f.date.slice(5).replace('-', '.')}</div>
+      </div>`).join('');
+    body.querySelectorAll('[data-jump]').forEach(r => {
+      r.addEventListener('click', () => {
+        goDate(r.dataset.jump, 0);
+        infoModal.classList.remove('open');
+      });
+    });
+  }
+}
+
+document.getElementById('infoOpenBtn').addEventListener('click', () => {
+  renderInfo();
+  infoModal.classList.add('open');
+});
+document.getElementById('infoCloseBtn').addEventListener('click', () => infoModal.classList.remove('open'));
+infoModal.addEventListener('click', e => { if (e.target === infoModal) infoModal.classList.remove('open'); });
+document.querySelectorAll('[data-itab]').forEach(b => {
+  b.addEventListener('click', () => { infoTab = b.dataset.itab; renderInfo(); });
+});
+
+renderDay(0);
+</script>
+<script>
+// PWA: 오프라인 캐싱용 Service Worker 등록 (네이티브 앱 껍데기 안에서는 불필요하므로 건너뜀)
+if ('serviceWorker' in navigator) {
+  var isNativeShell = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+  if (!isNativeShell) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('./sw.js').catch(function () {});
+    });
+  }
+}
+</script>
+</body>
+</html>

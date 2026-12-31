@@ -1,0 +1,13 @@
+# Dependencies
+node_modules/
+
+# Capacitor native projects (generated in CI / locally with `npx cap add android`)
+android/
+ios/
+
+# Build outputs
+build/
+.gradle/
+*.iml
+.idea/
+.DS_Store

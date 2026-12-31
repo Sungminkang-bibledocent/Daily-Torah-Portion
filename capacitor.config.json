@@ -1,0 +1,14 @@
+{
+  "appId": "com.bibledocent.dailytorahportion",
+  "appName": "매일 토라포션",
+  "webDir": "www",
+  "backgroundColor": "#FFFFFF",
+  "loggingBehavior": "debug",
+  "android": {
+    "backgroundColor": "#FFFFFF"
+  },
+  "ios": {
+    "backgroundColor": "#FFFFFF",
+    "contentInset": "never"
+  }
+}
