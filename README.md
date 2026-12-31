@@ -80,8 +80,6 @@ npx cap add ios
 cp store-assets/app-store-icon-1024.png ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png
 npx cap sync ios
 npx cap open ios
-
-
 ```
 
 ## 개인정보처리방침 공개 주소 (GitHub Pages)
